@@ -44,41 +44,41 @@
             <button type="submit" class="default-submit" tabindex="-1" aria-hidden="true">Save</button>
 
             <div class="half">
-<label>Company Name</label>
-            <input type="text"
-                   name="company_name"
-                   value="{{ internship.company_name if internship else '' }}"
-                   required>
-</div>
+                <label>Company Name</label>
+                            <input type="text"
+                                name="company_name"
+                                value="{{ internship.company_name if internship else '' }}"
+                                required>
+                </div>
 
-            <div class="half">
-<label>Contact Number</label>
-            <input type="text"
-                   name="contact_number"
-                   value="{{ internship.contact_number if internship else '' }}"
-                   required>
-</div>
+                            <div class="half">
+                <label>Contact Number</label>
+                            <input type="text"
+                                name="contact_number"
+                                value="{{ internship.contact_number if internship else '' }}"
+                                required>
+                </div>
 
-            <label>Company Location</label>
-            <textarea name="company_location"
-                      rows="4"
-                      required>{{ internship.company_location if internship else '' }}</textarea>
+                            <label>Company Location</label>
+                            <textarea name="company_location"
+                                    rows="4"
+                                    required>{{ internship.company_location if internship else '' }}</textarea>
 
-            <div class="half">
-<label>Start Date</label>
-            <input type="date"
-                   name="start_date"
-                   value="{{ internship.start_date if internship else '' }}"
-                   required>
-</div>
+                            <div class="half">
+                <label>Start Date</label>
+                            <input type="date"
+                                name="start_date"
+                                value="{{ internship.start_date if internship else '' }}"
+                                required>
+                </div>
 
-            <div class="half">
-<label>End Date</label>
-            <input type="date"
-                   name="end_date"
-                   value="{{ internship.end_date if internship else '' }}"
-                   required>
-</div>
+                            <div class="half">
+                <label>End Date</label>
+                            <input type="date"
+                                name="end_date"
+                                value="{{ internship.end_date if internship else '' }}"
+                                required>
+                </div>
 
             <label>Offer Letter (PDF, DOC, DOCX)</label>
 
@@ -89,12 +89,23 @@
             {% if internship and internship.offer_letter_path %}
 
                 <div class="offer-file">
-                    <span>{{ internship.offer_letter_name }}</span>
-                    <a href="{{ url_for('download_offer_letter') }}" class="dashboard-action">Download</a>
-                    <button type="submit" class="logout-button"
-                            formaction="{{ url_for('delete_offer_letter') }}"
-                            formmethod="POST" formnovalidate
-                            onclick="return confirm('Delete this offer letter?');">Delete</button>
+                    <span class="offer-file-name">
+                        {{ internship.offer_letter_name }}
+                    </span>
+
+                    <div class="offer-file-actions">
+                        <a href="{{ url_for('download_offer_letter') }}"
+                        class="dashboard-action">Download</a>
+
+                        <button type="submit"
+                                class="logout-button"
+                                formaction="{{ url_for('delete_offer_letter') }}"
+                                formmethod="POST"
+                                formnovalidate
+                                onclick="return confirm('Delete this offer letter?');">
+                            Delete
+                        </button>
+                    </div>
                 </div>
 
             {% endif %}

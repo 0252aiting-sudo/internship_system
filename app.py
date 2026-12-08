@@ -3,10 +3,12 @@ import secrets
 import mysql.connector
 import csv
 import io
+import tempfile
+from io import BytesIO
 
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
-from flask import Flask, render_template, request, redirect, url_for, session, flash, send_from_directory, Response
+from flask import Flask, render_template, request, redirect, url_for, session, flash, send_file, Response
 from werkzeug.utils import secure_filename
 from datetime import date
 
@@ -19,32 +21,11 @@ if not app.secret_key:
     raise RuntimeError("SECRET_KEY is not configured.")
 
 
-# Internship document upload settings
-UPLOAD_FOLDER = os.path.join(
-    app.root_path, "static", "uploads", "internship_documents"
-)
-
 ALLOWED_EXTENSIONS = {"pdf", "docx", "pptx"}
 
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-
-
-# Student Offer Letter upload settings
-OFFER_LETTER_FOLDER = os.path.join(
-    app.root_path, "static", "uploads", "offer_letters"
-)
 
 ALLOWED_OFFER_LETTER_EXTENSIONS = {"pdf", "doc", "docx"}
 
-os.makedirs(OFFER_LETTER_FOLDER, exist_ok=True)
-
-
-# Weekly Training Report upload settings
-WEEKLY_REPORT_FOLDER = os.path.join(
-    app.root_path, "static", "uploads", "weekly_reports"
-)
-
-os.makedirs(WEEKLY_REPORT_FOLDER, exist_ok=True)
 
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 
@@ -72,13 +53,32 @@ def allowed_offer_letter_file(filename):
 
 
 # Connect to MySQL
+
 def get_db_connection():
+    ca_cert = os.getenv("DB_SSL_CA")
+    ssl_options = {}
+
+    if ca_cert:
+        ca_path = os.path.join(tempfile.gettempdir(), "tidb-ca.pem")
+
+        with open(ca_path, "w", encoding="utf-8") as cert_file:
+            cert_file.write(ca_cert)
+
+        ssl_options = {
+            "ssl_ca": ca_path,
+            "ssl_verify_cert": True,
+            "ssl_verify_identity": True
+        }
+
     return mysql.connector.connect(
         host=os.getenv("DB_HOST"),
+        port=4000,
         user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD"),
-        database=os.getenv("DB_NAME")
+        database=os.getenv("DB_NAME"),
+        **ssl_options
     )
+
 
 
 # Login page
@@ -256,7 +256,6 @@ def manage_opportunities():
 
     connection = None
     cursor = None
-    saved_file_path = None
 
     try:
         connection = get_db_connection()
@@ -378,30 +377,25 @@ def manage_opportunities():
                             + safe_filename
                         )
 
-                        saved_file_path = os.path.join(
-                            UPLOAD_FOLDER,
-                            unique_filename
-                        )
-
-                        document.save(saved_file_path)
+                        file_data = document.read()
 
                         cursor.execute(
                             """
                             INSERT INTO internship_documents
                             (opportunity_id, document_name,
-                             file_path, document_type)
-                            VALUES (%s, %s, %s, %s)
+                            file_path, document_type, file_data)
+                            VALUES (%s, %s, %s, %s, %s)
                             """,
                             (
                                 opportunity_id,
                                 original_filename,
                                 unique_filename,
-                                document_type
+                                document_type,
+                                file_data
                             )
                         )
 
                         connection.commit()
-                        saved_file_path = None
 
                         flash(
                             "Document uploaded successfully.",
@@ -446,9 +440,6 @@ def manage_opportunities():
 
         if connection:
             connection.rollback()
-
-        if saved_file_path and os.path.exists(saved_file_path):
-            os.remove(saved_file_path)
 
         flash(f"Database error: {error}", "error")
         return redirect(url_for("manage_opportunities"))
@@ -641,7 +632,7 @@ def download_internship_document(document_id):
 
         cursor.execute(
             """
-            SELECT document_name, file_path
+            SELECT document_name, file_path, file_data
             FROM internship_documents
             WHERE document_id = %s
             """,
@@ -654,9 +645,12 @@ def download_internship_document(document_id):
             flash("Document not found.", "error")
             return redirect(url_for("manage_opportunities"))
 
-        return send_from_directory(
-            UPLOAD_FOLDER,
-            document["file_path"],
+        if not document["file_data"]:
+            flash("File data not found. Please upload the document again.", "error")
+            return redirect(url_for("manage_opportunities"))
+
+        return send_file(
+            BytesIO(document["file_data"]),
             as_attachment=True,
             download_name=document["document_name"]
         )
@@ -682,7 +676,6 @@ def manage_weekly_records():
 
     connection = None
     cursor = None
-    saved_file_path = None
 
     try:
         connection = get_db_connection()
@@ -744,7 +737,7 @@ def manage_weekly_records():
                     # Check existing report for this week
                     cursor.execute(
                         """
-                        SELECT report_id, file_path
+                        SELECT report_id
                         FROM weekly_training_records
                         WHERE internship_id = %s
                         AND week_number = %s
@@ -759,12 +752,7 @@ def manage_weekly_records():
                         secrets.token_hex(8) + "_" + safe_filename
                     )
 
-                    saved_file_path = os.path.join(
-                        WEEKLY_REPORT_FOLDER,
-                        unique_filename
-                    )
-
-                    report.save(saved_file_path)
+                    file_data = report.read()
 
                     if existing_report:
 
@@ -774,17 +762,17 @@ def manage_weekly_records():
                             UPDATE weekly_training_records
                             SET file_path = %s,
                                 original_filename = %s,
+                                file_data = %s,
                                 upload_date = CURRENT_TIMESTAMP
                             WHERE report_id = %s
                             """,
                             (
                                 unique_filename,
                                 original_filename,
+                                file_data,
                                 existing_report["report_id"]
                             )
                         )
-
-                        old_filename = existing_report["file_path"]
 
                     else:
 
@@ -792,32 +780,19 @@ def manage_weekly_records():
                         cursor.execute(
                             """
                             INSERT INTO weekly_training_records
-                            (internship_id, week_number, file_path, original_filename)
-                            VALUES (%s, %s, %s, %s)
+                            (internship_id, week_number, file_path, original_filename, file_data)
+                            VALUES (%s, %s, %s, %s, %s)
                             """,
                             (
                                 internship_id,
                                 week_number,
                                 unique_filename,
-                                original_filename
+                                original_filename,
+                                file_data
                             )
                         )
 
-                        old_filename = None
-
                     connection.commit()
-
-                    # Remove old file after successful update
-                    if old_filename:
-                        old_file = os.path.join(
-                            WEEKLY_REPORT_FOLDER,
-                            old_filename
-                        )
-
-                        if os.path.exists(old_file):
-                            os.remove(old_file)
-
-                    saved_file_path = None
 
                     flash(
                         f"Week {week_number} report uploaded successfully.",
@@ -851,9 +826,6 @@ def manage_weekly_records():
         if connection:
             connection.rollback()
 
-        if saved_file_path and os.path.exists(saved_file_path):
-            os.remove(saved_file_path)
-
         flash(f"Database error: {error}", "error")
         return redirect(url_for("student_dashboard"))
 
@@ -881,7 +853,7 @@ def download_weekly_report(report_id):
 
         cursor.execute(
             """
-            SELECT w.file_path, w.week_number, w.original_filename
+            SELECT w.file_path, w.week_number, w.original_filename, w.file_data
             FROM weekly_training_records w
             JOIN internship_records ir
             ON w.internship_id = ir.internship_id
@@ -899,9 +871,12 @@ def download_weekly_report(report_id):
             flash("Report not found.", "error")
             return redirect(url_for("manage_weekly_records"))
 
-        return send_from_directory(
-            WEEKLY_REPORT_FOLDER,
-            report["file_path"],
+        if not report["file_data"]:
+            flash("Report file data not found. Please upload it again.", "error")
+            return redirect(url_for("manage_weekly_records"))
+
+        return send_file(
+            BytesIO(report["file_data"]),
             as_attachment=True,
             download_name=report["original_filename"]
         )
@@ -968,15 +943,6 @@ def delete_weekly_report(report_id):
 
         connection.commit()
 
-        # Delete uploaded file
-        file_path = os.path.join(
-            WEEKLY_REPORT_FOLDER,
-            report["file_path"]
-        )
-
-        if os.path.exists(file_path):
-            os.remove(file_path)
-
         flash("Weekly report deleted successfully.", "success")
 
     except mysql.connector.Error as error:
@@ -1034,13 +1000,6 @@ def delete_internship_document(document_id):
             )
 
             connection.commit()
-
-            file_path = os.path.join(
-                UPLOAD_FOLDER, document["file_path"]
-            )
-
-            if os.path.exists(file_path):
-                os.remove(file_path)
 
             flash("Document deleted successfully.", "success")
 
@@ -1234,7 +1193,7 @@ def lecturer_download_report(report_id):
 
         cursor.execute(
             """
-            SELECT w.file_path, w.original_filename
+            SELECT w.file_path, w.original_filename, w.file_data
             FROM weekly_training_records w
             JOIN internship_records ir
                 ON w.internship_id = ir.internship_id
@@ -1261,9 +1220,12 @@ def lecturer_download_report(report_id):
             flash("Report not found or you do not have permission to access it.", "error")
             return redirect(url_for("lecturer_progress"))
 
-        return send_from_directory(
-            WEEKLY_REPORT_FOLDER,
-            report["file_path"],
+        if not report["file_data"]:
+            flash("Report file data not found. Please ask the student to upload it again.", "error")
+            return redirect(url_for("lecturer_progress"))
+
+        return send_file(
+            BytesIO(report["file_data"]),
             as_attachment=True,
             download_name=report["original_filename"]
         )
@@ -1299,7 +1261,8 @@ def lecturer_download_offer_letter(student_id):
             """
             SELECT
                 ir.offer_letter_path,
-                ir.offer_letter_name
+                ir.offer_letter_name,
+                ir.offer_letter_data
             FROM internship_records ir
             JOIN students s
                 ON ir.student_id = s.student_id
@@ -1327,9 +1290,15 @@ def lecturer_download_offer_letter(student_id):
             )
             return redirect(url_for("lecturer_progress"))
 
-        return send_from_directory(
-            OFFER_LETTER_FOLDER,
-            document["offer_letter_path"],
+        if not document["offer_letter_data"]:
+            flash(
+                "Offer Letter file data not found. Please ask the student to upload it again.",
+                "error"
+            )
+            return redirect(url_for("lecturer_progress"))
+
+        return send_file(
+            BytesIO(document["offer_letter_data"]),
             as_attachment=True,
             download_name=document["offer_letter_name"]
         )
@@ -1355,7 +1324,6 @@ def manage_student_internship():
 
     connection = None
     cursor = None
-    saved_file_path = None
 
     try:
         connection = get_db_connection()
@@ -1411,7 +1379,7 @@ def manage_student_internship():
                 cursor.execute(
                     """
                     SELECT internship_id, offer_letter_path,
-                           offer_letter_name
+                        offer_letter_name, offer_letter_data
                     FROM internship_records
                     WHERE student_id = %s
                     """,
@@ -1428,6 +1396,10 @@ def manage_student_internship():
                 offer_letter_path = old_filename
                 offer_letter_name = (
                     existing_record["offer_letter_name"]
+                    if existing_record else None
+                )
+                offer_letter_data = (
+                    existing_record["offer_letter_data"]
                     if existing_record else None
                 )
 
@@ -1450,12 +1422,7 @@ def manage_student_internship():
                         secrets.token_hex(8) + "_" + safe_filename
                     )
 
-                    saved_file_path = os.path.join(
-                        OFFER_LETTER_FOLDER,
-                        unique_filename
-                    )
-
-                    offer_letter.save(saved_file_path)
+                    offer_letter_data = offer_letter.read()
 
                     offer_letter_path = unique_filename
                     offer_letter_name = original_filename
@@ -1471,8 +1438,9 @@ def manage_student_internship():
                             start_date = %s,
                             end_date = %s,
                             offer_letter_path = %s,
-                            offer_letter_name = %s
-                        WHERE student_id = %s
+                            offer_letter_name = %s,
+                            offer_letter_data = %s
+                            WHERE student_id = %s
                         """,
                         (
                             company_name,
@@ -1482,6 +1450,7 @@ def manage_student_internship():
                             end_date,
                             offer_letter_path,
                             offer_letter_name,
+                            offer_letter_data,
                             student_id
                         )
                     )
@@ -1496,9 +1465,9 @@ def manage_student_internship():
                         """
                         INSERT INTO internship_records
                         (student_id, company_name, contact_number,
-                         company_location, start_date, end_date,
-                         offer_letter_path, offer_letter_name)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        company_location, start_date, end_date,
+                        offer_letter_path, offer_letter_name, offer_letter_data)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
                             student_id,
@@ -1508,7 +1477,8 @@ def manage_student_internship():
                             start_date,
                             end_date,
                             offer_letter_path,
-                            offer_letter_name
+                            offer_letter_name,
+                            offer_letter_data
                         )
                     )
 
@@ -1517,22 +1487,6 @@ def manage_student_internship():
                     )
 
                 connection.commit()
-
-                # Remove previous file after successful replacement
-                if (
-                    saved_file_path
-                    and old_filename
-                    and old_filename != offer_letter_path
-                ):
-                    old_file = os.path.join(
-                        OFFER_LETTER_FOLDER,
-                        old_filename
-                    )
-
-                    if os.path.exists(old_file):
-                        os.remove(old_file)
-
-                saved_file_path = None
 
                 flash(success_message, "success")
                 return redirect(url_for("manage_student_internship"))
@@ -1558,9 +1512,6 @@ def manage_student_internship():
         if connection:
             connection.rollback()
 
-        if saved_file_path and os.path.exists(saved_file_path):
-            os.remove(saved_file_path)
-
         app.logger.error(
             "Failed to save internship information: %s", error
         )
@@ -1581,7 +1532,6 @@ def manage_student_internship():
             connection.close()
 
 
-
 # Download Offer Letter - Student
 @app.route("/student/offer-letter/download")
 def download_offer_letter():
@@ -1598,9 +1548,13 @@ def download_offer_letter():
 
         cursor.execute(
             """
-            SELECT ir.offer_letter_path, ir.offer_letter_name
+            SELECT
+                ir.offer_letter_path,
+                ir.offer_letter_name,
+                ir.offer_letter_data
             FROM internship_records ir
-            JOIN students s ON ir.student_id = s.student_id
+            JOIN students s
+                ON ir.student_id = s.student_id
             WHERE s.user_id = %s
             """,
             (session.get("user_id"),)
@@ -1612,9 +1566,12 @@ def download_offer_letter():
             flash("Offer Letter not found.", "error")
             return redirect(url_for("manage_student_internship"))
 
-        return send_from_directory(
-            OFFER_LETTER_FOLDER,
-            document["offer_letter_path"],
+        if not document["offer_letter_data"]:
+            flash("Offer Letter file data not found. Please upload it again.", "error")
+            return redirect(url_for("manage_student_internship"))
+
+        return send_file(
+            BytesIO(document["offer_letter_data"]),
             as_attachment=True,
             download_name=document["offer_letter_name"]
         )
@@ -1667,7 +1624,8 @@ def delete_offer_letter():
             """
             UPDATE internship_records
             SET offer_letter_path = NULL,
-                offer_letter_name = NULL
+                offer_letter_name = NULL,
+                offer_letter_data = NULL
             WHERE student_id = (
                 SELECT student_id
                 FROM students
@@ -1678,14 +1636,6 @@ def delete_offer_letter():
         )
 
         connection.commit()
-
-        file_path = os.path.join(
-            OFFER_LETTER_FOLDER,
-            document["offer_letter_path"]
-        )
-
-        if os.path.exists(file_path):
-            os.remove(file_path)
 
         flash("Offer Letter deleted successfully.", "success")
 
@@ -1837,7 +1787,7 @@ def download_student_document(document_id):
         cursor = connection.cursor(dictionary=True)
 
         cursor.execute("""
-            SELECT document_name, file_path
+            SELECT document_name, file_path, file_data
             FROM internship_documents
             WHERE document_id = %s
         """, (document_id,))
@@ -1848,14 +1798,17 @@ def download_student_document(document_id):
             flash("Document not found.", "error")
             return redirect(url_for("student_opportunities"))
 
-        return send_from_directory(
-            UPLOAD_FOLDER,
-            document["file_path"],
+        if not document["file_data"]:
+            flash("File data not found. Please ask the admin to upload it again.", "error")
+            return redirect(url_for("student_opportunities"))
+
+        return send_file(
+            BytesIO(document["file_data"]),
             as_attachment=True,
             download_name=document["document_name"]
         )
 
-    except (mysql.connector.Error, OSError) as error:
+    except (mysql.connector.Error, OSError, TypeError) as error:
         flash(f"Unable to download document: {error}", "error")
         return redirect(url_for("student_opportunities"))
     
@@ -2456,7 +2409,6 @@ def delete_account(user_id):
 
     connection = None
     cursor = None
-    report_files = []
 
     try:
         connection = get_db_connection()
@@ -2481,20 +2433,6 @@ def delete_account(user_id):
             student = cursor.fetchone()
 
             if student:
-                cursor.execute(
-                    """
-                    SELECT w.file_path
-                    FROM weekly_training_records w
-                    JOIN internship_records ir
-                        ON w.internship_id = ir.internship_id
-                    WHERE ir.student_id = %s
-                    """,
-                    (student["student_id"],)
-                )
-                report_files = [
-                    row["file_path"] for row in cursor.fetchall()
-                    if row["file_path"]
-                ]
 
                 cursor.execute(
                     """
@@ -2539,12 +2477,6 @@ def delete_account(user_id):
         cursor.execute("DELETE FROM users WHERE user_id = %s", (user_id,))
         connection.commit()
 
-        # Remove student report files only after the database deletion succeeds.
-        for filename in report_files:
-            file_path = os.path.join(WEEKLY_REPORT_FOLDER, filename)
-            if os.path.exists(file_path):
-                os.remove(file_path)
-
         flash("Account deleted successfully.", "success")
 
     except mysql.connector.Error as error:
@@ -2552,9 +2484,6 @@ def delete_account(user_id):
             connection.rollback()
 
         flash(f"Unable to delete account: {error}", "error")
-
-    except OSError as error:
-        flash(f"Account was deleted, but a report file could not be removed: {error}", "error")
 
     finally:
         if cursor:
