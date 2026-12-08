@@ -1,85 +1,82 @@
+
 # Centralized Internship Information and Progress Tracking System
 
-A web-based internship management system developed to centralize
-internship information, document sharing, and student progress tracking
-for students, lecturers, and administrators.
+A web-based internship management system developed to centralize internship information, document sharing, and student progress tracking for students, lecturers, and administrators.
 
 ## Live Demo
 
 **System URL:** https://internship-system-3og6.onrender.com
 
-> The application is hosted on Render and uses TiDB Cloud as its cloud
-> database. The first request may take longer if the free hosting
-> instance has been inactive.
+The application is hosted on Render and uses TiDB Cloud as its database.
+
+> Note: The first request may take longer if the free hosting instance has been inactive.
 
 ## Project Overview
 
-The system provides separate dashboards based on user roles. It helps
-students access internship information and submit progress records,
-allows lecturers to monitor assigned students, and gives administrators
-tools to manage accounts, internship opportunities, and documents.
+This system provides a centralized platform for managing internship-related information and monitoring student progress.
 
-## User Roles
+It provides different functions based on user roles:
 
-  -----------------------------------------------------------------------
-  Role                                Main Functions
-  ----------------------------------- -----------------------------------
-  **Administrator**                   Manage user accounts, create
-                                      accounts individually or in bulk,
-                                      manage lecturer assignments,
-                                      publish internship opportunities,
-                                      and manage internship documents.
-
-  **Lecturer**                        View assigned students' internship
-                                      progress and download submitted
-                                      weekly reports and offer letters.
-
-  **Student**                         View internship opportunities and
-                                      shared documents, manage internship
-                                      information, upload an offer
-                                      letter, and submit weekly training
-                                      records.
-  -----------------------------------------------------------------------
+- **Administrator:** Manages user accounts, lecturer assignments, internship opportunities, and documents.
+- **Lecturer:** Monitors assigned students and reviews their weekly training records.
+- **Student:** Views internship information, accesses shared documents, and submits internship progress records.
 
 ## Main Features
 
--   **Role-based login and dashboards** for administrators, lecturers,
-    and students.
--   **Account management**, including account creation, editing,
-    deletion, and bulk student account creation.
--   **Lecturer assignment management** to associate lecturers with
-    students.
--   **Internship opportunity management** for publishing and updating
-    company and position information.
--   **Document management** for uploading, downloading, and deleting
-    internship-related documents.
--   **Student internship information** for maintaining internship
-    details and uploading an offer letter.
--   **Weekly progress tracking** through student training record
-    submissions.
--   **Lecturer progress monitoring** for reviewing assigned students'
-    progress and accessing submitted files.
--   **Password security**, including hashed passwords and a forced
-    password-change step for accounts that require it.
+### 1. User Authentication and Account Management
+- Login based on user roles.
+- Separate dashboards for administrators, lecturers, and students.
+- Create, edit, and delete user accounts.
+- Bulk student account creation.
+- Password hashing.
+- Forced password change for accounts using temporary passwords.
+
+### 2. Lecturer Assignment Management
+- Assign students to lecturers.
+- Manage lecturer assignments.
+- Allow lecturers to view their assigned students.
+
+### 3. Internship Opportunity Management
+- Add, edit, and delete internship opportunities.
+- Manage company and position information.
+- Allow students to view available internship opportunities.
+
+### 4. Document Management
+- Upload, download, and delete internship-related documents.
+- Support general and opportunity-specific documents.
+- Allow students to access shared internship documents.
+
+### 5. Student Internship Information
+- Maintain internship information.
+- Upload and manage offer letters.
+- Allow lecturers to access student offer letters.
+
+### 6. Weekly Training Records
+- Allow students to submit weekly training records.
+- Upload weekly report documents.
+- Allow lecturers to monitor student progress.
+- Download submitted weekly reports.
 
 ## Technologies Used
 
-  Technology               Purpose
-  ------------------------ ---------------------------
-  Python                   Main programming language
-  Flask                    Web application framework
-  HTML                     Web page structure
-  CSS                      User interface styling
-  MySQL / TiDB Cloud       Relational database
-  MySQL Connector/Python   Database connection
-  Gunicorn                 Production WSGI server
-  Render                   Web application hosting
+| Technology | Purpose |
+|---|---|
+| Python | Main programming language |
+| Flask | Web application framework |
+| HTML | Web page structure |
+| CSS | User interface styling |
+| MySQL | Relational database |
+| TiDB Cloud | Cloud database hosting |
+| MySQL Connector/Python | Database connection |
+| Gunicorn | Production WSGI server |
+| Render | Web application hosting |
+| GitHub | Source code management |
 
 ## System Architecture
 
 The project uses a client-server architecture.
 
-``` text
+```text
 User (Web Browser)
         |
         v
@@ -88,66 +85,102 @@ Flask Web Application
         |
         v
 TiDB Cloud Database
-   (MySQL compatible)
+   (MySQL Compatible)
 ```
 
-The browser sends requests to the Flask application. The application
-processes the requests and reads or updates information in the TiDB
-Cloud database.
+The browser sends requests to the Flask application hosted on Render. The application processes the requests and reads or updates information in the TiDB Cloud database.
+
+Uploaded documents are stored in the database to support persistent file storage.
+
+## Database
+
+The system uses a MySQL-compatible TiDB Cloud database.
+
+Main database tables include:
+
+- `users`
+- `students`
+- `lecturers`
+- `lecturer_assignments`
+- `internship_opportunities`
+- `internship_documents`
+- `internship_records`
+- `weekly_training_records`
 
 ## Repository Structure
 
-``` text
+```text
 internship_system/
+│
 ├── app.py
 ├── requirements.txt
 ├── isrgrootx1.pem
+│
 ├── static/
 │   └── style.css
+│
 └── templates/
+    ├── admin_dashboard.html
+    ├── bulk_create_students.html
+    ├── change_password.html
+    ├── create_account.html
+    ├── documents.html
+    ├── edit_account.html
+    ├── edit_opportunity.html
+    ├── lecturer_dashboard.html
+    ├── lecturer_progress.html
     ├── login.html
-    └── ... (other HTML templates)
+    ├── manage_accounts.html
+    ├── manage_lecturer_assignments.html
+    ├── opportunities.html
+    ├── profile.html
+    ├── student_dashboard.html
+    ├── student_documents.html
+    ├── student_internship_information.html
+    ├── student_opportunities.html
+    └── weekly_training_records.html
 ```
 
 ## Local Setup
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
-``` bash
+```bash
 git clone https://github.com/0252aiting-sudo/internship_system.git
 cd internship_system
 ```
 
-### 2. Create and activate a virtual environment
+### 2. Create a Virtual Environment
 
-``` bash
+```bash
 python -m venv venv
 ```
 
-Windows:
+Activate the environment:
 
-``` bash
+**Windows**
+```bash
 venv\Scripts\activate
 ```
 
-macOS / Linux:
-
-``` bash
+**macOS / Linux**
+```bash
 source venv/bin/activate
 ```
 
-### 3. Install dependencies
+### 3. Install Dependencies
 
-``` bash
+```bash
 pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
+### 4. Configure Environment Variables
 
-Create a `.env` file in the project root. Add your own database
-connection details and a securely generated Flask secret key.
+Create a `.env` file in the project root directory.
 
-``` env
+Add the following environment variables with your own database credentials:
+
+```env
 SECRET_KEY=your_secret_key
 DB_HOST=your_database_host
 DB_USER=your_database_username
@@ -156,62 +189,55 @@ DB_NAME=your_database_name
 DB_SSL_CA=your_CA_certificate_content
 ```
 
-Do not commit the `.env` file or publish real database credentials.
+A compatible MySQL or TiDB database with the required tables must be configured before running the application.
 
-### 5. Run the application
+### 5. Run the Application
 
-``` bash
+```bash
 flask --app app run --debug
 ```
 
-Open `http://127.0.0.1:5000` in your browser.
+Open the following address in your browser:
 
-> A compatible MySQL/TiDB database with the required tables must be
-> configured before the application can be used. The database
-> credentials and secret key are not included in this repository.
+```text
+http://127.0.0.1:5000
+```
 
 ## Deployment
 
-The live application is deployed using:
+The application is deployed using Render and TiDB Cloud.
 
--   **Web hosting:** Render
--   **Database hosting:** TiDB Cloud
--   **Production server:** Gunicorn
+**Render Configuration**
 
-Render build command:
+Build Command:
 
-``` bash
+```bash
 pip install -r requirements.txt
 ```
 
-Render start command:
+Start Command:
 
-``` bash
+```bash
 gunicorn app:app
 ```
 
-The required environment variables are configured in the hosting service
-rather than stored in the source code.
+Database credentials and the Flask secret key are configured through environment variables in Render.
 
 ## Security Notes
 
--   Database credentials and the Flask `SECRET_KEY` should be stored as
-    environment variables.
--   Do not upload `.env` files, database passwords, private keys, or
-    real user credentials to GitHub.
--   The `isrgrootx1.pem` file in this repository is a public CA root
-    certificate used for TLS certificate verification. It is not a
-    private key.
--   Use separate demonstration accounts when providing access to
-    lecturers or reviewers. Do not publish account passwords in this
-    repository.
+- Database credentials and the Flask `SECRET_KEY` are stored as environment variables.
+- Passwords are stored using password hashing.
+- The `.env` file is excluded from Git tracking.
+- The `isrgrootx1.pem` file is a public CA root certificate used for TLS certificate verification. It is not a private key.
+- Do not publish real user passwords or private credentials.
 
 ## Author
 
-**Goh Ai Ting**\
-Diploma in Computer Science\
+**Goh Ai Ting**
+
+Diploma in Computer Science  
 New Era University College
 
-## Project
+## Project Title
 
 **Centralized Internship Information and Progress Tracking System**
