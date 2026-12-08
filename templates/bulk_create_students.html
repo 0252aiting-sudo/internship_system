@@ -1,0 +1,159 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bulk Create Student Accounts</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+
+<body class="admin-page-body">
+
+<main class="admin-internship-page">
+
+    <a href="{{ url_for('manage_accounts') }}" class="page-back-button">
+        &larr; Back to Manage Accounts
+    </a>
+
+    <header class="internship-page-header">
+        <h1>Bulk Create Student Accounts</h1>
+        <p>Upload a CSV file to create multiple student accounts.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p class="{{ 'success-message' if category == 'success' else 'error-message' }}">
+                    {{ message }}
+                </p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <section class="internship-section">
+
+        <h2>Step 1: Download CSV Template</h2>
+
+        <p>
+            Download the template and fill in the student information.
+        </p>
+
+        <a href="{{ url_for('download_student_csv_template') }}"
+           class="dashboard-action">
+            Download CSV Template
+        </a>
+
+    </section>
+
+    <section class="internship-section">
+
+        <h2>Step 2: Upload CSV File</h2>
+
+        <form method="POST"
+              enctype="multipart/form-data">
+
+            <label for="csv_file">Select CSV File</label>
+
+            <input type="file"
+                   id="csv_file"
+                   name="csv_file"
+                   accept=".csv"
+                   required>
+
+            <button type="submit" class="dashboard-action">
+                Upload and Create Accounts
+            </button>
+
+        </form>
+
+        <p>
+            Required columns: Student Number, Student Name,
+            Email, Faculty and Programme.
+        </p>
+
+    </section>
+
+    {% if completed %}
+
+    <section class="internship-section">
+
+        <h2>Creation Results</h2>
+
+        <p>
+            Successfully Created: {{ created_accounts|length }}
+        </p>
+
+        <p>
+            Skipped: {{ skipped_accounts|length }}
+        </p>
+
+        {% if created_accounts %}
+
+        <h3>Created Student Accounts</h3>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Student Number</th>
+                        <th>Student Name</th>
+                        <th>Email</th>
+                        <th>Temporary Password</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for account in created_accounts %}
+                    <tr>
+                        <td>{{ account.student_number }}</td>
+                        <td>{{ account.student_name }}</td>
+                        <td>{{ account.email }}</td>
+                        <td>{{ account.temporary_password }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <p>
+            Please save these temporary passwords.
+            Students must change their passwords after their first login.
+        </p>
+
+        {% endif %}
+
+        {% if skipped_accounts %}
+
+        <h3>Skipped Records</h3>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>CSV Row</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for account in skipped_accounts %}
+                    <tr>
+                        <td>{{ account.row }}</td>
+                        <td>{{ account.reason }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% endif %}
+
+    </section>
+
+    {% endif %}
+
+</main>
+
+</body>
+</html>

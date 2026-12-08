@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Account</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+<body class="admin-page-body">
+<main class="admin-internship-page">
+
+    <a href="{{ url_for('manage_accounts') }}" class="page-back-button">
+        &larr; Back to Manage Accounts
+    </a>
+
+    <header class="internship-page-header">
+        <h1>Edit Account</h1>
+        <p>Update the account information.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p class="{{ 'success-message' if category == 'success' else 'error-message' }}">
+                    {{ message }}
+                </p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <section class="internship-section">
+        <div class="dashboard-card">
+            <form method="POST">
+                <p><strong>Role:</strong> {{ account.role }}</p>
+
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email"
+                       value="{{ account.email }}" required>
+
+                {% if account.role == "Student" %}
+                    <label for="student_number">Student Number</label>
+                    <input type="text" id="student_number" name="student_number"
+                           value="{{ account.student_number }}" required>
+
+                    <label for="student_name">Student Name</label>
+                    <input type="text" id="student_name" name="student_name"
+                           value="{{ account.student_name }}" required>
+
+                    <label for="faculty">Faculty</label>
+                    <input type="text" id="faculty" name="faculty"
+                           value="{{ account.faculty }}" required>
+
+                    <label for="programme">Programme</label>
+                    <input type="text" id="programme" name="programme"
+                           value="{{ account.programme }}" required>
+
+                {% elif account.role == "Lecturer" %}
+                    <label for="lecturer_name">Lecturer Name</label>
+                    <input type="text" id="lecturer_name" name="lecturer_name"
+                           value="{{ account.lecturer_name }}" required>
+                {% else %}
+                    <p>Admin accounts can only update their email address here.</p>
+                {% endif %}
+
+                <button type="submit" class="dashboard-action">Save Changes</button>
+            </form>
+        </div>
+    </section>
+</main>
+</body>
+</html>

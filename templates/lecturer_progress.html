@@ -1,0 +1,244 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Monitor Internship Progress</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}?v=2">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+
+<body>
+
+<main class="lecturer-progress-page">
+
+    <header class="lecturer-progress-header">
+
+        <a href="{{ url_for('lecturer_dashboard') }}"
+        class="progress-back-button">
+            &larr; Back to Dashboard
+        </a>
+
+        <div>
+            <h1>Monitor Students' Internship Progress</h1>
+            <p>View student information and monitor weekly training records.</p>
+        </div>
+
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    {% if students %}
+
+        {% for student in students %}
+
+            <details class="lecturer-student-card">
+
+                <summary class="lecturer-student-summary">
+
+                    <div class="lecturer-student-heading">
+                        <h2>{{ student.student_name }}</h2>
+                        <p>
+                            {{ student.student_number }}
+                            | {{ student.programme }}
+                        </p>
+                    </div>
+
+                    <div class="lecturer-progress-overview">
+
+                        <strong>
+                            {{ student.uploaded_count }} / 12 Weeks
+                        </strong>
+
+                        <div class="lecturer-progress-bar">
+                            <div class="lecturer-progress-fill"
+                                 style="width: {{ student.progress_percentage }}%;">
+                            </div>
+                        </div>
+
+                        <span>{{ student.progress_percentage }}% Completed</span>
+
+                    </div>
+
+                    <span class="lecturer-view-details">
+                        View Details
+                    </span>
+
+                </summary>
+
+                <div class="lecturer-student-details">
+
+                    <!-- Student Information -->
+                    <section class="lecturer-info-section">
+
+                        <h3>Student Information</h3>
+
+                        <div class="lecturer-info-grid">
+
+                            <div class="lecturer-info-item">
+                                <span>Student Name</span>
+                                <strong>{{ student.student_name }}</strong>
+                            </div>
+
+                            <div class="lecturer-info-item">
+                                <span>Student Number</span>
+                                <strong>{{ student.student_number }}</strong>
+                            </div>
+
+                            <div class="lecturer-info-item">
+                                <span>Faculty</span>
+                                <strong>{{ student.faculty }}</strong>
+                            </div>
+
+                            <div class="lecturer-info-item">
+                                <span>Programme</span>
+                                <strong>{{ student.programme }}</strong>
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    <!-- Internship Information -->
+                    <section class="lecturer-info-section">
+
+                        <h3>Internship Information</h3>
+
+                        <div class="lecturer-info-grid">
+
+                            <div class="lecturer-info-item">
+                                <span>Company Name</span>
+                                <strong>{{ student.company_name or '-' }}</strong>
+                            </div>
+
+                            <div class="lecturer-info-item">
+                                <span>Contact Number</span>
+                                <strong>{{ student.contact_number or '-' }}</strong>
+                            </div>
+
+                            <div class="lecturer-info-item">
+                                <span>Company Location</span>
+                                <strong>{{ student.company_location or '-' }}</strong>
+                            </div>
+
+                            <div class="lecturer-info-item">
+                                <span>Start Date</span>
+                                <strong>{{ student.start_date or '-' }}</strong>
+                            </div>
+
+                            <div class="lecturer-info-item">
+                                <span>End Date</span>
+                                <strong>{{ student.end_date or '-' }}</strong>
+                            </div>
+
+                            <div class="lecturer-info-item">
+                                <span>Offer Letter</span>
+
+                                {% if student.offer_letter_path %}
+                                    <strong>{{ student.offer_letter_name }}</strong>
+
+                                    <a href="{{ url_for(
+                                        'lecturer_download_offer_letter',
+                                        student_id=student.student_id
+                                    ) }}"
+                                    class="lecturer-download-button">
+                                        Download Offer Letter
+                                    </a>
+                                {% else %}
+                                    <strong>Not Uploaded</strong>
+                                {% endif %}
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    <!-- Weekly Training Records -->
+                    <section class="lecturer-info-section">
+
+                        <h3>Weekly Training Records</h3>
+
+                        <div class="lecturer-table-container">
+
+                            <table class="lecturer-week-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>Week</th>
+                                        <th>Status</th>
+                                        <th>Upload Date</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    {% for week in student.weeks %}
+
+                                        <tr>
+                                            <td>Week {{ week.week_number }}</td>
+
+                                            <td>
+                                                {% if week.report_id %}
+                                                    <span class="lecturer-status-uploaded">
+                                                        Uploaded
+                                                    </span>
+                                                {% else %}
+                                                    <span class="lecturer-status-pending">
+                                                        Not Uploaded
+                                                    </span>
+                                                {% endif %}
+                                            </td>
+
+                                            <td>
+                                                {{ week.upload_date or '-' }}
+                                            </td>
+
+                                            <td>
+                                                {% if week.report_id %}
+                                                    <a href="{{ url_for(
+                                                        'lecturer_download_report',
+                                                        report_id=week.report_id
+                                                    ) }}"
+                                                    class="lecturer-download-button">
+                                                        Download
+                                                    </a>
+                                                {% else %}
+                                                    -
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+
+                                    {% endfor %}
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </section>
+
+                </div>
+
+            </details>
+
+        {% endfor %}
+
+    {% else %}
+
+        <div class="lecturer-empty-message">
+            <h3>No Students Assigned</h3>
+            <p>No students are currently assigned to you.</p>
+        </div>
+
+    {% endif %}
+
+</main>
+
+</body>
+</html>

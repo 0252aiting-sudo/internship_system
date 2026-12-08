@@ -1,0 +1,104 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+
+<body>
+
+    <div class="dashboard-container">
+
+        <!-- Dashboard Header -->
+        <header class="dashboard-header">
+            <div>
+                <h1>Student Dashboard</h1>
+                <p>Centralized Internship Information and Progress Tracking System</p>
+            </div>
+
+            <div class="dashboard-header-actions">
+                <a href="{{ url_for('view_profile') }}" class="dashboard-action">
+                    View Profile
+                </a>
+
+                <a href="{{ url_for('logout') }}" class="logout-button">
+                    Logout
+                </a>
+            </div>
+        </header>
+
+        <!-- Dashboard Content -->
+        <main class="dashboard-content">
+
+            <h2>Welcome, Student!</h2>
+
+            <p class="welcome-text">
+                Manage your internship information and weekly training records.
+            </p>
+
+            {% if report_count is defined %}
+            {% set start = (internship.start_date|string)[:10] if internship and internship.start_date else '' %}
+            {% set end = (internship.end_date|string)[:10] if internship and internship.end_date else '' %}
+            {% set started = start != '' and start <= today %}
+            {% set ended = end != '' and end < today %}
+            {% set weeks = [report_count, 12]|min %}
+            {% set done = started and ended and weeks == 12 %}
+            {# current: 0 = not started, 2 = submitting reports, 4 = all done #}
+            {% set current = 4 if done else (2 if started else 0) %}
+            <section class="tracker">
+                <h3>Internship Progress</h3>
+                <ol>
+                {% for label in ['Not Started', 'Internship Started', 'Weekly Reports (%d/12)' % weeks, 'Internship Completed'] %}
+                    <li class="{{ 'done' if loop.index0 < current else ('current' if loop.index0 == current else '') }}">{{ label }}</li>
+                {% endfor %}
+                </ol>
+                <div class="progress-bar"><div class="progress-fill" style="width: {{ (weeks * 100 / 12)|round|int }}%"></div></div>
+                {% if started and ended and not done %}<p>Your internship has ended. {{ 12 - weeks }} report(s) still missing.</p>{% endif %}
+            </section>
+            {% endif %}
+
+            <div class="dashboard-grid">
+
+                <div class="dashboard-card">
+                    <h3>View Internship Opportunities</h3>
+                    <p>
+                        View available internship opportunities and related documents.
+                    </p>
+                    <a href="{{ url_for('student_opportunities') }}" class="dashboard-action">
+                        View Internship Opportunities
+                    </a>
+                </div>
+
+                <div class="dashboard-card">
+                    <h3>Manage Internship Information</h3>
+                    <p>
+                        Add or update your internship information.
+                    </p>
+                    <a href="{{ url_for('manage_student_internship') }}" class="dashboard-action">
+                        Manage Internship Information
+                    </a>
+                </div>
+
+                <div class="dashboard-card">
+                    <h3>Manage Weekly Training Records</h3>
+                    <p>
+                        Upload and manage your weekly training reports.
+                    </p>
+                    <a href="{{ url_for('manage_weekly_records') }}" class="dashboard-action">
+                        Manage Weekly Training Records
+                    </a>
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+
+</body>
+</html>

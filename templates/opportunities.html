@@ -1,0 +1,314 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Manage Internship</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+
+<body class="admin-page-body">
+
+<main class="admin-internship-page">
+
+    <!-- Page Header -->
+    <a href="{{ url_for('admin_dashboard') }}"
+    class="page-back-button">
+        &larr; Back to Dashboard
+    </a>
+
+    <header class="internship-page-header">
+        <h1>Manage Internship</h1>
+        <p>Manage internship opportunities and documents.</p>
+    </header>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+
+    <!-- Add Internship Opportunity -->
+    <section class="internship-section">
+
+        <h2>Internship Opportunities</h2>
+
+        <details class="add-opportunity-details">
+
+            <summary>+ Add New Internship Opportunity</summary>
+
+            <form method="POST" class="opportunity-form">
+
+                <input type="hidden"
+                       name="action"
+                       value="add_opportunity">
+
+                <label>Company Name</label>
+                <input type="text"
+                       name="company_name"
+                       required>
+
+                <label>Position</label>
+                <input type="text"
+                       name="position"
+                       required>
+
+                <label>Description</label>
+                <textarea name="description" rows="4"></textarea>
+
+                <label>Contact Information</label>
+                <input type="text"
+                       name="contact_information">
+
+                <button type="submit">Add Opportunity</button>
+
+            </form>
+
+        </details>
+
+
+        <!-- Opportunity List -->
+        {% if opportunities %}
+
+            {% for item in opportunities %}
+
+                <div class="admin-opportunity-card">
+
+                    <div class="opportunity-heading">
+
+                        <div>
+                            <h3>{{ item.company_name }}</h3>
+
+                            <p>{{ item.position }}</p>
+                        </div>
+
+                        <a href="{{ url_for(
+                            'edit_opportunity',
+                            opportunity_id=item.opportunity_id
+                        ) }}">
+                            Edit
+                        </a>
+
+                    </div>
+
+                    <details class="opportunity-details">
+
+                        <summary>View Details</summary>
+
+                        <div class="opportunity-information">
+
+                            <p>
+                                <strong>Description:</strong>
+                                {{ item.description or "Not provided" }}
+                            </p>
+
+                            <p>
+                                <strong>Contact:</strong>
+                                {{ item.contact_information or "Not provided" }}
+                            </p>
+
+                            <h4>Related Documents</h4>
+
+                            {% set related_documents = documents
+                                | selectattr(
+                                    "opportunity_id",
+                                    "equalto",
+                                    item.opportunity_id
+                                )
+                                | list
+                            %}
+
+                            {% if related_documents %}
+
+                                {% for document in related_documents %}
+
+                                    <div class="document-row">
+
+                                        <span>
+                                            {{ document.document_name }}
+                                        </span>
+
+                                        <div class="document-actions">
+
+                                            <a href="{{ url_for(
+                                                'download_internship_document',
+                                                document_id=document.document_id
+                                            ) }}">
+                                                Download
+                                            </a>
+
+                                            <form method="POST"
+                                                  action="{{ url_for(
+                                                    'delete_internship_document',
+                                                    document_id=document.document_id
+                                                  ) }}"
+                                                  onsubmit="return confirm('Delete this document?');">
+
+                                                <button type="submit">
+                                                    Delete
+                                                </button>
+
+                                            </form>
+
+                                        </div>
+
+                                    </div>
+
+                                {% endfor %}
+
+                            {% else %}
+
+                                <p>No related documents uploaded yet.</p>
+
+                            {% endif %}
+
+
+                            <!-- Upload Opportunity-specific Document -->
+                            <h4>Upload Related Document</h4>
+
+                            <form method="POST"
+                                  enctype="multipart/form-data"
+                                  class="document-upload-form">
+
+                                <input type="hidden"
+                                       name="action"
+                                       value="upload_document">
+
+                                <input type="hidden"
+                                       name="document_type"
+                                       value="Opportunity-specific">
+
+                                <input type="hidden"
+                                       name="opportunity_id"
+                                       value="{{ item.opportunity_id }}">
+
+                                <input type="file"
+                                       name="document"
+                                       accept=".pdf,.docx,.pptx"
+                                       required>
+
+                                <button type="submit">
+                                    Upload Document
+                                </button>
+
+                            </form>
+
+                        </div>
+
+                    </details>
+
+
+                    <!-- Delete Opportunity -->
+                    <form method="POST"
+                          action="{{ url_for(
+                            'delete_opportunity',
+                            opportunity_id=item.opportunity_id
+                          ) }}"
+                          onsubmit="return confirm('Are you sure you want to delete this opportunity?');">
+
+                        <button type="submit"
+                                class="delete-opportunity-button">
+                            Delete Opportunity
+                        </button>
+
+                    </form>
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <p>No internship opportunities available.</p>
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- General Documents -->
+    <section class="internship-section">
+
+        <h2>General Internship Documents</h2>
+
+        <form method="POST"
+              enctype="multipart/form-data"
+              class="document-upload-form">
+
+            <input type="hidden"
+                   name="action"
+                   value="upload_document">
+
+            <input type="hidden"
+                   name="document_type"
+                   value="General">
+
+            <label>Select Document (PDF, DOCX or PPTX)</label>
+
+            <input type="file"
+                   name="document"
+                   accept=".pdf,.docx,.pptx"
+                   required>
+
+            <button type="submit">Upload General Document</button>
+
+        </form>
+
+
+        {% set general_documents = documents
+            | selectattr("document_type", "equalto", "General")
+            | list
+        %}
+
+        {% if general_documents %}
+
+            {% for document in general_documents %}
+
+                <div class="document-row">
+
+                    <span>{{ document.document_name }}</span>
+
+                    <div class="document-actions">
+
+                        <a href="{{ url_for(
+                            'download_internship_document',
+                            document_id=document.document_id
+                        ) }}">
+                            Download
+                        </a>
+
+                        <form method="POST"
+                              action="{{ url_for(
+                                'delete_internship_document',
+                                document_id=document.document_id
+                              ) }}"
+                              onsubmit="return confirm('Delete this document?');">
+
+                            <button type="submit">Delete</button>
+
+                        </form>
+
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <p>No general documents uploaded yet.</p>
+
+        {% endif %}
+
+    </section>
+
+</main>
+
+</body>
+</html>

@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Internship Information</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+
+<body class="admin-page-body">
+
+<main class="admin-internship-page">
+
+    <a href="{{ url_for('student_dashboard') }}"class="page-back-button">
+        &larr; Back to Student Dashboard
+    </a>
+
+    <header class="internship-page-header">
+        <h1>Internship Information</h1>
+        <p>View available internship opportunities and related documents.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <!-- Internship Opportunities -->
+    <section class="internship-section">
+
+        <h2>Internship Opportunities</h2>
+
+        {% if opportunities %}
+
+            {% for opportunity in opportunities %}
+
+                <div class="admin-opportunity-card">
+
+                    <div class="opportunity-heading">
+                        <h3>{{ opportunity.company_name }}</h3>
+                    </div>
+
+                    <details class="opportunity-details">
+
+                        <summary>View Details</summary>
+
+                        <p>
+                            <strong>Position:</strong>
+                            {{ opportunity.position }}
+                        </p>
+
+                        <p>
+                            <strong>Description:</strong>
+                            {{ opportunity.description or "No description available." }}
+                        </p>
+
+                        <p>
+                            <strong>Contact Information:</strong>
+                            {{ opportunity.contact_information or "Not provided." }}
+                        </p>
+
+                        <h4>Internship Documents</h4>
+
+                        {% set opportunity_documents = documents
+                            | selectattr('document_type', 'equalto', 'Opportunity-specific')
+                            | selectattr('company_name', 'equalto', opportunity.company_name)
+                            | selectattr('position', 'equalto', opportunity.position)
+                            | list %}
+
+                        {% if opportunity_documents %}
+
+                            {% for document in opportunity_documents %}
+
+                                <div class="document-row">
+
+                                    <span>{{ document.document_name }}</span>
+
+                                    <div class="document-actions">
+
+                                        <a href="{{ url_for(
+                                            'download_student_document',
+                                            document_id=document.document_id
+                                        ) }}">
+                                            Download Document
+                                        </a>
+
+                                    </div>
+
+                                </div>
+
+                            {% endfor %}
+
+                        {% else %}
+
+                            <p>No documents available for this opportunity.</p>
+
+                        {% endif %}
+
+                    </details>
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <p>No internship opportunities available.</p>
+
+        {% endif %}
+
+    </section>
+
+    <!-- General Documents -->
+    <section class="internship-section">
+
+        <h2>General Documents</h2>
+
+        {% set general_documents = documents
+            | selectattr('document_type', 'equalto', 'General')
+            | list %}
+
+        {% if general_documents %}
+
+            {% for document in general_documents %}
+
+                <div class="document-row">
+
+                    <span>{{ document.document_name }}</span>
+
+                    <div class="document-actions">
+
+                        <a href="{{ url_for(
+                            'download_student_document',
+                            document_id=document.document_id
+                        ) }}">
+                            Download Document
+                        </a>
+
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <p>No general documents available.</p>
+
+        {% endif %}
+
+    </section>
+
+</main>
+
+</body>
+</html>

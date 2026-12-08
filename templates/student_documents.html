@@ -1,0 +1,78 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Internship Documents</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}?v=2">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+
+<body>
+
+<main class="documents-page">
+
+    <h1>Internship Documents</h1>
+
+    <p>
+        <a href="{{ url_for('student_dashboard') }}">
+            Back to Student Dashboard
+        </a>
+    </p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    {% if documents %}
+
+        <div class="documents-list">
+
+            {% for document in documents %}
+
+                <div class="opportunity-card">
+
+                    <h3>{{ document.document_name }}</h3>
+
+                    <p>
+                        <strong>Document Type:</strong>
+                        {{ document.document_type }}
+                    </p>
+
+                    {% if document.document_type == "Opportunity-specific" %}
+                        <p>
+                            <strong>Company:</strong>
+                            {{ document.company_name or "Not available" }}
+                        </p>
+
+                        <p>
+                            <strong>Position:</strong>
+                            {{ document.position or "Not available" }}
+                        </p>
+                    {% endif %}
+
+                    <a href="{{ url_for(
+                        'download_student_document',
+                        document_id=document.document_id
+                    ) }}">
+                        Download Document
+                    </a>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <p>No internship documents available.</p>
+
+    {% endif %}
+
+</main>
+
+</body>
+</html>

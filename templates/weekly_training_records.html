@@ -1,0 +1,133 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weekly Training Records</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+
+<body class="admin-page-body">
+
+<main class="admin-internship-page">
+
+    <a href="{{ url_for('student_dashboard') }}"class="page-back-button">
+        &larr; Back to Student Dashboard
+    </a>
+
+    <header class="internship-page-header">
+        <h1>Weekly Training Records</h1>
+        <p>Upload and manage your weekly training reports.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <!-- Upload Weekly Report -->
+    <section class="internship-section">
+
+        <h2>Upload Daily Report</h2>
+
+        <p>
+            Upload one DOCX report for each week.
+            Maximum file size: 10 MB.
+        </p>
+
+        <form method="POST"
+            enctype="multipart/form-data"
+            class="opportunity-form weekly-record-form">
+
+            <label>Select Week</label>
+
+            <select name="week_number" required>
+                <option value="">-- Select Week --</option>
+
+                {% for week in range(1, 13) %}
+                    <option value="{{ week }}">
+                        Week {{ week }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label>Select DOCX Report</label>
+
+            <input type="file"
+                   name="report"
+                   accept=".docx"
+                   required>
+
+            <button type="submit">
+                Upload Report
+            </button>
+
+        </form>
+
+    </section>
+
+    <!-- My Weekly Reports -->
+    <section class="internship-section">
+
+        <h2>My Weekly Reports</h2>
+
+        {% if reports %}
+
+            {% for uploaded in reports %}
+
+                <div class="weekly-report-card">
+
+                    <h3>Week {{ uploaded.week_number }}</h3>
+
+                    <p>
+                        <span class="success">Uploaded</span>
+                    </p>
+
+                    <p>
+                        Upload Date: {{ uploaded.upload_date }}
+                    </p>
+
+                    <div class="document-actions">
+
+                        <a href="{{ url_for(
+                            'download_weekly_report',
+                            report_id=uploaded.report_id
+                        ) }}">
+                            Download Report
+                        </a>
+
+                        <form method="POST"
+                              action="{{ url_for(
+                                  'delete_weekly_report',
+                                  report_id=uploaded.report_id
+                              ) }}"
+                              onsubmit="return confirm('Are you sure you want to delete this report?');">
+
+                            <button type="submit">
+                                Delete Report
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <p>No weekly reports uploaded yet.</p>
+
+        {% endif %}
+
+    </section>
+
+</main>
+
+</body>
+</html>

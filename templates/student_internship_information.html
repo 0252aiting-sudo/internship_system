@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Internship Information</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+
+<body class="admin-page-body">
+
+<main class="admin-internship-page">
+
+    <a href="{{ url_for('student_dashboard') }}" class="page-back-button">
+        &larr; Back to Student Dashboard
+    </a>
+
+    <header class="internship-page-header">
+        <h1>Manage Internship Information</h1>
+        <p>Add or update your internship information.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <section class="internship-section">
+
+        {% if internship %}
+            <h2>Edit Internship Information</h2>
+        {% else %}
+            <h2>Add Internship Information</h2>
+        {% endif %}
+
+        <form method="POST"
+            enctype="multipart/form-data"
+            class="opportunity-form student-internship-form">
+            <!-- keeps the Enter key on Save, not Delete -->
+            <button type="submit" class="default-submit" tabindex="-1" aria-hidden="true">Save</button>
+
+            <div class="half">
+<label>Company Name</label>
+            <input type="text"
+                   name="company_name"
+                   value="{{ internship.company_name if internship else '' }}"
+                   required>
+</div>
+
+            <div class="half">
+<label>Contact Number</label>
+            <input type="text"
+                   name="contact_number"
+                   value="{{ internship.contact_number if internship else '' }}"
+                   required>
+</div>
+
+            <label>Company Location</label>
+            <textarea name="company_location"
+                      rows="4"
+                      required>{{ internship.company_location if internship else '' }}</textarea>
+
+            <div class="half">
+<label>Start Date</label>
+            <input type="date"
+                   name="start_date"
+                   value="{{ internship.start_date if internship else '' }}"
+                   required>
+</div>
+
+            <div class="half">
+<label>End Date</label>
+            <input type="date"
+                   name="end_date"
+                   value="{{ internship.end_date if internship else '' }}"
+                   required>
+</div>
+
+            <label>Offer Letter (PDF, DOC, DOCX)</label>
+
+            <input type="file"
+                name="offer_letter"
+                accept=".pdf,.doc,.docx">
+
+            {% if internship and internship.offer_letter_path %}
+
+                <div class="offer-file">
+                    <span>{{ internship.offer_letter_name }}</span>
+                    <a href="{{ url_for('download_offer_letter') }}" class="dashboard-action">Download</a>
+                    <button type="submit" class="logout-button"
+                            formaction="{{ url_for('delete_offer_letter') }}"
+                            formmethod="POST" formnovalidate
+                            onclick="return confirm('Delete this offer letter?');">Delete</button>
+                </div>
+
+            {% endif %}
+
+            <button type="submit">
+                Save Internship Information
+            </button>
+
+
+        </form>
+
+    </section>
+
+</main>
+
+</body>
+</html>

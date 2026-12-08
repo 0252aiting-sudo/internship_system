@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Accounts</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+
+    <style>
+        .account-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .account-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .account-tab {
+            padding: 10px 20px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .account-tab.active {
+            background: #5b4bdb;
+            color: white;
+            border-color: #5b4bdb;
+        }
+
+        .account-search {
+            width: 100%;
+            max-width: 400px;
+            padding: 11px;
+            margin-bottom: 20px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        .account-panel {
+            display: none;
+        }
+
+        .account-panel.active {
+            display: block;
+        }
+
+        .account-panel h2 {
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+
+<body class="admin-page-body">
+
+<main class="admin-internship-page">
+
+    <a href="{{ url_for('admin_dashboard') }}" class="page-back-button">
+        &larr; Back to Dashboard
+    </a>
+
+    <header class="internship-page-header">
+        <h1>Manage Accounts</h1>
+        <p>View, search, edit and delete system accounts.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p class="{{ 'success-message' if category == 'success' else 'error-message' }}">
+                    {{ message }}
+                </p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+
+    <!-- Account Actions -->
+    <div class="account-actions">
+        <a href="{{ url_for('create_account') }}" class="dashboard-action">
+            + Create Account
+        </a>
+
+        <a href="{{ url_for('bulk_create_students') }}" class="dashboard-action">
+            Bulk Create Students
+        </a>
+    </div>
+
+
+    <!-- Search -->
+    <input
+        type="text"
+        id="accountSearch"
+        class="account-search"
+        placeholder="Search accounts..."
+    >
+
+
+    <!-- Tabs -->
+    <div class="account-tabs">
+
+        <button class="account-tab active" data-tab="all">
+            All Accounts ({{ accounts|length }})
+        </button>
+
+        <button class="account-tab" data-tab="student">
+            Students ({{ accounts|selectattr('role', 'equalto', 'Student')|list|length }})
+        </button>
+
+        <button class="account-tab" data-tab="lecturer">
+            Lecturers ({{ accounts|selectattr('role', 'equalto', 'Lecturer')|list|length }})
+        </button>
+
+        <button class="account-tab" data-tab="admin">
+            Admins ({{ accounts|selectattr('role', 'equalto', 'Admin')|list|length }})
+        </button>
+
+    </div>
+
+
+    <!-- All Accounts -->
+    <section class="internship-section account-panel active" id="panel-all">
+
+        <h2>All Accounts</h2>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>User ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for account in accounts %}
+                    <tr data-account-row>
+                        <td>{{ account.user_id }}</td>
+
+                        <td>
+                            {% if account.role == "Student" %}
+                                {{ account.student_name }}
+                            {% elif account.role == "Lecturer" %}
+                                {{ account.lecturer_name }}
+                            {% else %}
+                                Admin
+                            {% endif %}
+                        </td>
+
+                        <td>{{ account.email }}</td>
+                        <td>{{ account.role }}</td>
+
+                        <td>
+                            <a href="{{ url_for('edit_account', user_id=account.user_id) }}"
+                               class="dashboard-action">Edit</a>
+
+                            {% if account.user_id != current_user_id %}
+                            <form method="POST"
+                                  action="{{ url_for('delete_account', user_id=account.user_id) }}"
+                                  style="display:inline;"
+                                  onsubmit="return confirm('Are you sure you want to delete this account? Related student records or lecturer assignments will also be deleted.');">
+
+                                <button type="submit" class="logout-button">
+                                    Delete
+                                </button>
+                            </form>
+                            {% else %}
+                                <span>Current account</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5">No accounts found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+    <!-- Student Accounts -->
+    <section class="internship-section account-panel" id="panel-student">
+
+        <h2>Student List</h2>
+
+        <!-- Diploma -->
+        <details open>
+            <summary><strong>Diploma</strong></summary>
+
+            {% set diploma_students = accounts
+                | selectattr('role', 'equalto', 'Student')
+                | selectattr('programme_level', 'equalto', 'Diploma')
+                | list %}
+
+            {% for programme, course_students in diploma_students|groupby('programme') %}
+
+            <details style="margin: 15px 0 15px 25px;">
+                <summary>{{ programme }} ({{ course_students|length }})</summary>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Student Number</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Faculty</th>
+                                <th>Assigned Lecturer</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for account in course_students %}
+                            <tr data-account-row>
+                                <td>{{ account.student_number }}</td>
+                                <td>{{ account.student_name }}</td>
+                                <td>{{ account.email }}</td>
+                                <td>{{ account.faculty }}</td>
+                                <td>
+                                    {{ account.assigned_lecturer_name or 'Not Assigned' }}
+                                </td>
+
+                                <td>
+                                    <a href="{{ url_for('edit_account', user_id=account.user_id) }}"
+                                    class="dashboard-action">Edit</a>
+
+                                    {% if account.user_id != current_user_id %}
+                                    <form method="POST"
+                                        action="{{ url_for('delete_account', user_id=account.user_id) }}"
+                                        style="display:inline;"
+                                        onsubmit="return confirm('Are you sure you want to delete this student account?');">
+
+                                        <button type="submit" class="logout-button">
+                                            Delete
+                                        </button>
+                                    </form>
+                                    {% else %}
+                                        <span>Current account</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+
+            {% else %}
+                <p>No Diploma students found.</p>
+            {% endfor %}
+        </details>
+
+
+        <!-- Degree -->
+        <details open style="margin-top: 20px;">
+            <summary><strong>Degree</strong></summary>
+
+            {% set degree_students = accounts
+                | selectattr('role', 'equalto', 'Student')
+                | selectattr('programme_level', 'equalto', 'Degree')
+                | list %}
+
+            {% for programme, course_students in degree_students|groupby('programme') %}
+
+            <details style="margin: 15px 0 15px 25px;">
+                <summary>{{ programme }} ({{ course_students|length }})</summary>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Student Number</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Faculty</th>
+                                <th>Assigned Lecturer</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for account in course_students %}
+                            <tr data-account-row>
+                                <td>{{ account.student_number }}</td>
+                                <td>{{ account.student_name }}</td>
+                                <td>{{ account.email }}</td>
+                                <td>{{ account.faculty }}</td>
+                                <td>
+                                    {{ account.assigned_lecturer_name or 'Not Assigned' }}
+                                </td>
+
+                                <td>
+                                    <a href="{{ url_for('edit_account', user_id=account.user_id) }}"
+                                    class="dashboard-action">Edit</a>
+
+                                    {% if account.user_id != current_user_id %}
+                                    <form method="POST"
+                                        action="{{ url_for('delete_account', user_id=account.user_id) }}"
+                                        style="display:inline;"
+                                        onsubmit="return confirm('Are you sure you want to delete this student account?');">
+
+                                        <button type="submit" class="logout-button">
+                                            Delete
+                                        </button>
+                                    </form>
+                                    {% else %}
+                                        <span>Current account</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+
+            {% else %}
+                <p>No Degree students found.</p>
+            {% endfor %}
+        </details>
+
+        <!-- Other Students -->
+        {% set other_students = accounts
+            | selectattr('role', 'equalto', 'Student')
+            | rejectattr('programme_level', 'in', ['Diploma', 'Degree'])
+            | list %}
+
+        {% if other_students %}
+        <details style="margin-top: 20px;">
+            <summary><strong>Other Students ({{ other_students|length }})</strong></summary>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Student Number</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Programme</th>
+                            <th>Assigned Lecturer</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for account in other_students %}
+                        <tr data-account-row>
+                            <td>{{ account.student_number }}</td>
+                            <td>{{ account.student_name }}</td>
+                            <td>{{ account.email }}</td>
+                            <td>{{ account.programme }}</td>
+                            <td>{{ account.assigned_lecturer_name or 'Not Assigned' }}</td>
+                            <td>
+                                <a href="{{ url_for('edit_account', user_id=account.user_id) }}"
+                                class="dashboard-action">Edit</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+        {% endif %}
+
+    </section>
+
+
+
+    <!-- Lecturer Accounts -->
+    <section class="internship-section account-panel" id="panel-lecturer">
+
+        <h2>Lecturer List</h2>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>User ID</th>
+                        <th>Lecturer Name</th>
+                        <th>Email</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for account in accounts if account.role == "Lecturer" %}
+                    <tr data-account-row>
+                        <td>{{ account.user_id }}</td>
+                        <td>{{ account.lecturer_name }}</td>
+                        <td>{{ account.email }}</td>
+
+                        <td>
+                            <a href="{{ url_for('edit_account', user_id=account.user_id) }}"
+                               class="dashboard-action">Edit</a>
+
+                            {% if account.user_id != current_user_id %}
+                            <form method="POST"
+                                  action="{{ url_for('delete_account', user_id=account.user_id) }}"
+                                  style="display:inline;"
+                                  onsubmit="return confirm('Are you sure you want to delete this lecturer account?');">
+
+                                <button type="submit" class="logout-button">
+                                    Delete
+                                </button>
+                            </form>
+                            {% else %}
+                                <span>Current account</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4">No lecturer accounts found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+
+    <!-- Admin Accounts -->
+    <section class="internship-section account-panel" id="panel-admin">
+
+        <h2>Administrator List</h2>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>User ID</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for account in accounts if account.role == "Admin" %}
+                    <tr data-account-row>
+                        <td>{{ account.user_id }}</td>
+                        <td>{{ account.email }}</td>
+                        <td>{{ account.role }}</td>
+
+                        <td>
+                            <a href="{{ url_for('edit_account', user_id=account.user_id) }}"
+                               class="dashboard-action">Edit</a>
+
+                            {% if account.user_id != current_user_id %}
+                            <form method="POST"
+                                  action="{{ url_for('delete_account', user_id=account.user_id) }}"
+                                  style="display:inline;"
+                                  onsubmit="return confirm('Are you sure you want to delete this admin account?');">
+
+                                <button type="submit" class="logout-button">
+                                    Delete
+                                </button>
+                            </form>
+                            {% else %}
+                                <span>Current account</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4">No admin accounts found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+    <p id="noResults" style="display:none;">
+        No matching accounts found.
+    </p>
+
+</main>
+
+
+<script>
+    const tabs = document.querySelectorAll(".account-tab");
+    const panels = document.querySelectorAll(".account-panel");
+    const searchInput = document.getElementById("accountSearch");
+    const noResults = document.getElementById("noResults");
+
+    let currentTab = "all";
+
+    function filterAccounts() {
+        const keyword = searchInput.value.toLowerCase().trim();
+        const activePanel = document.getElementById("panel-" + currentTab);
+
+        const rows = activePanel.querySelectorAll("[data-account-row]");
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            const matches = text.includes(keyword);
+
+            row.style.display = matches ? "" : "none";
+
+            if (matches) {
+                visibleCount++;
+            }
+        });
+
+        noResults.style.display =
+            visibleCount === 0 ? "block" : "none";
+    }
+
+    tabs.forEach(tab => {
+        tab.addEventListener("click", function () {
+
+            currentTab = this.dataset.tab;
+
+            tabs.forEach(item => item.classList.remove("active"));
+            this.classList.add("active");
+
+            panels.forEach(panel => panel.classList.remove("active"));
+
+            document.getElementById("panel-" + currentTab)
+                .classList.add("active");
+
+            searchInput.value = "";
+            filterAccounts();
+        });
+    });
+
+    searchInput.addEventListener("input", filterAccounts);
+
+    filterAccounts();
+</script>
+
+</body>
+</html>

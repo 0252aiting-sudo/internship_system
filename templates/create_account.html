@@ -1,0 +1,146 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+<body>
+
+    <div class="login-container create-account-container">
+
+        <a href="{{ url_for('manage_accounts') }}" class="page-back-button">
+            &larr; Back to Manage Accounts
+        </a>
+
+        <h1>Create Account</h1>
+        <p>Enter the account information below.</p>
+
+        <form method="POST">
+
+            <label>Account Role</label>
+            <select name="role" id="role" onchange="updateRoleFields()" required>
+
+                <option value="Student"
+                    {% if selected_role == 'Student' %}selected{% endif %}>
+                    Student
+                </option>
+
+                <option value="Lecturer"
+                    {% if selected_role == 'Lecturer' %}selected{% endif %}>
+                    Lecturer
+                </option>
+
+            </select>
+
+            <!-- Student Information -->
+            <div id="student-fields">
+
+                <label>Student Number</label>
+                <input type="text"
+                       name="student_number"
+                       placeholder="Enter student number"
+                       value="{{ form_data.get('student_number', '') if form_data else '' }}">
+
+                <label>Student Name</label>
+                <input type="text"
+                       name="student_name"
+                       placeholder="Enter student name"
+                       value="{{ form_data.get('student_name', '') if form_data else '' }}">
+
+                <label>Faculty</label>
+                <input type="text"
+                       name="faculty"
+                       placeholder="Enter faculty"
+                       value="{{ form_data.get('faculty', '') if form_data else '' }}">
+
+                <label>Programme</label>
+                <input type="text"
+                       name="programme"
+                       placeholder="Enter programme"
+                       value="{{ form_data.get('programme', '') if form_data else '' }}">
+
+            </div>
+
+            <!-- Lecturer Information -->
+            <div id="lecturer-fields">
+
+                <label>Lecturer Name</label>
+                <input type="text"
+                       name="lecturer_name"
+                       placeholder="Enter lecturer name"
+                       value="{{ form_data.get('lecturer_name', '') if form_data else '' }}">
+
+            </div>
+
+            <!-- Common Information -->
+            <label>Email</label>
+            <input type="email"
+                   name="email"
+                   placeholder="Enter email"
+                   value="{{ form_data.get('email', '') if form_data else '' }}"
+                   required>
+
+            <button type="submit" class="create-account-button">
+                Create Account
+            </button>
+
+        </form>
+
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+
+        {% if success %}
+            <div class="account-result">
+
+                <h3>Account Created Successfully!</h3>
+
+                <p><strong>Name:</strong> {{ account_name }}</p>
+                <p><strong>Email:</strong> {{ email }}</p>
+                <p><strong>Role:</strong> {{ account_role }}</p>
+
+                <p><strong>Temporary Password:</strong></p>
+
+                <p class="temporary-password">
+                    {{ temporary_password }}
+                </p>
+
+                <p>Please save this password and provide it to the user.</p>
+
+                <p>The user must change the password after the first login.</p>
+
+            </div>
+        {% endif %}
+
+    </div>
+
+    <script>
+
+        function updateRoleFields() {
+
+            const role = document.getElementById("role").value;
+
+            const studentFields = document.getElementById("student-fields");
+            const lecturerFields = document.getElementById("lecturer-fields");
+
+            studentFields.hidden = role !== "Student";
+            lecturerFields.hidden = role !== "Lecturer";
+
+            studentFields.querySelectorAll("input").forEach(input => {
+                input.required = role === "Student";
+            });
+
+            lecturerFields.querySelectorAll("input").forEach(input => {
+                input.required = role === "Lecturer";
+            });
+        }
+
+        updateRoleFields();
+
+    </script>
+
+</body>
+</html>

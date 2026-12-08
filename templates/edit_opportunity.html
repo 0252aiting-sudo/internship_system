@@ -1,0 +1,83 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Edit Internship Opportunity</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+
+<body class="admin-page-body">
+
+<main class="admin-internship-page">
+
+    <!-- Back Link -->
+    <a href="{{ url_for('manage_opportunities') }}"
+       class="back-link">
+        &larr; Back to Manage Internship
+    </a>
+
+    <!-- Page Header -->
+    <header class="internship-page-header">
+        <h1>Edit Internship Opportunity</h1>
+        <p>Update the internship opportunity information below.</p>
+    </header>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ category }}">{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <!-- Edit Form -->
+    <section class="internship-section">
+
+        <form method="POST" class="opportunity-form">
+
+            <label>Company Name</label>
+            <input type="text"
+                   name="company_name"
+                   value="{{ opportunity.company_name }}"
+                   required>
+
+            <label>Position</label>
+            <input type="text"
+                   name="position"
+                   value="{{ opportunity.position }}"
+                   required>
+
+            <label>Description</label>
+            <textarea name="description"
+                      rows="5">{{ opportunity.description or "" }}</textarea>
+
+            <label>Contact Information</label>
+            <input type="text"
+                   name="contact_information"
+                   value="{{ opportunity.contact_information or '' }}">
+
+            <div class="edit-form-actions">
+
+                <button type="submit">
+                    Save Changes
+                </button>
+
+                <a href="{{ url_for('manage_opportunities') }}"
+                   class="cancel-link">
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+
+</main>
+
+</body>
+</html>

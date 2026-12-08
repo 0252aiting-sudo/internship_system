@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Lecturer Assignments</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+<body class="admin-page-body">
+<main class="admin-internship-page">
+
+    <a href="{{ url_for('admin_dashboard') }}" class="page-back-button">
+        &larr; Back to Dashboard
+    </a>
+
+    <header class="internship-page-header">
+        <h1>Manage Lecturer Assignments</h1>
+        <p>Assign one lecturer to each faculty and programme level.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p class="{{ 'success-message' if category == 'success' else 'error-message' }}">
+                    {{ message }}
+                </p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <section class="internship-section">
+        <h2>Assign Lecturer</h2>
+        <div class="dashboard-card">
+            <form method="POST">
+                <label for="faculty">Faculty</label>
+                <select id="faculty" name="faculty" required>
+                    <option value="">Select Faculty</option>
+                    {% for item in faculties %}
+                    <option value="{{ item.faculty }}">{{ item.faculty }}</option>
+                    {% endfor %}
+                </select>
+
+                <label for="programme_level">Programme Level</label>
+                <select id="programme_level" name="programme_level" required>
+                    <option value="">Select Programme Level</option>
+                    <option value="Diploma">Diploma</option>
+                    <option value="Degree">Degree</option>
+                </select>
+
+                <label for="lecturer_id">Lecturer</label>
+                <select id="lecturer_id" name="lecturer_id" required>
+                    <option value="">Select Lecturer</option>
+                    {% for lecturer in lecturers %}
+                    <option value="{{ lecturer.lecturer_id }}">
+                        {{ lecturer.lecturer_name }} ({{ lecturer.email }})
+                    </option>
+                    {% endfor %}
+                </select>
+
+                <p>If the selected Faculty and Programme Level already has an assignment,
+                   saving will reassign it to the selected lecturer.</p>
+
+                <button type="submit" class="dashboard-action">Save Assignment</button>
+            </form>
+        </div>
+    </section>
+
+    <section class="internship-section">
+        <h2>Current Assignments</h2>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Faculty</th>
+                        <th>Programme Level</th>
+                        <th>Lecturer</th>
+                        <th>Email</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for assignment in assignments %}
+                    <tr>
+                        <td>{{ assignment.faculty }}</td>
+                        <td>{{ assignment.programme_level }}</td>
+                        <td>{{ assignment.lecturer_name }}</td>
+                        <td>{{ assignment.email }}</td>
+                        <td>
+                            <form method="POST"
+                                  action="{{ url_for('delete_lecturer_assignment', assignment_id=assignment.assignment_id) }}"
+                                  onsubmit="return confirm('Remove this lecturer assignment?');">
+                                <button type="submit" class="logout-button">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5">No lecturer assignments have been created.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>
