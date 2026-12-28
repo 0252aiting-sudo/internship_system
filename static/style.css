@@ -1932,6 +1932,59 @@ input[type="file"]::file-selector-button:hover {
     margin-top: 14px;
 }
 
+.report-admin-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.report-delete-form {
+    margin-top: 14px;
+}
+
+.report-delete-form button {
+    width: auto;
+    margin: 0;
+}
+
+.report-delete-button,
+.report-delete-button:hover {
+    background: #b42318;
+    border-color: #b42318;
+    color: #fff;
+}
+
+.my-reports-section {
+    margin-top: 24px;
+}
+
+.my-report-list {
+    display: grid;
+    gap: 12px;
+}
+
+.my-report-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.my-report-card h3 {
+    margin: 0 0 5px;
+    font-size: 16px;
+}
+
+.my-report-card p {
+    margin: 0;
+    color: var(--muted);
+}
+
 .report-status-form label {
     margin: 0;
 }
@@ -1976,9 +2029,24 @@ input[type="file"]::file-selector-button:hover {
         flex-direction: column;
     }
 
+    .report-admin-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .report-delete-form {
+        margin-top: 0;
+    }
+
     .report-status-form select,
-    .report-status-form button {
+    .report-status-form button,
+    .report-delete-form button {
         width: 100%;
+    }
+
+    .my-report-card {
+        align-items: flex-start;
+        flex-direction: column;
     }
 
     .user-report-form button {

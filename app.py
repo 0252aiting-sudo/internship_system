@@ -1,14 +1,11 @@
 import os
 import secrets
-import smtplib
-import ssl
 import mysql.connector
 import csv
 import io
 import tempfile
 from io import BytesIO
 import time
-from email.message import EmailMessage
 
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -93,6 +90,22 @@ def allowed_offer_letter_file(filename):
     )
 
 
+def generate_temporary_password():
+    while True:
+        password = secrets.token_urlsafe(9)
+        if password[0].isalnum():
+            return password
+
+
+def csv_safe_value(value):
+    value = "" if value is None else str(value)
+    if value.startswith(("\t", "\r", "\n")) or value.lstrip(
+        " \t\r\n"
+    ).startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
 CA_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "isrgrootx1.pem"
@@ -167,58 +180,6 @@ def fetch_faculty_options():
             cursor.close()
 
         connection.close()
-
-
-def connect_email_service():
-    username = os.getenv("MAIL_USERNAME", "").strip()
-    password = os.getenv("MAIL_PASSWORD", "")
-    sender = os.getenv("MAIL_FROM", username).strip()
-    server = os.getenv("MAIL_SERVER", "smtp.gmail.com").strip()
-    port_value = os.getenv("MAIL_PORT", "587").strip()
-
-    if not username or not password or not sender:
-        raise RuntimeError(
-            "MAIL_USERNAME and MAIL_PASSWORD must be configured."
-        )
-
-    try:
-        port = int(port_value)
-    except ValueError as error:
-        raise RuntimeError("MAIL_PORT must be a valid integer.") from error
-
-    if not 1 <= port <= 65535:
-        raise RuntimeError("MAIL_PORT is outside the valid port range.")
-
-    smtp = smtplib.SMTP(server, port, timeout=20)
-
-    try:
-        smtp.ehlo()
-        smtp.starttls(context=ssl.create_default_context())
-        smtp.ehlo()
-        smtp.login(username, password)
-    except (smtplib.SMTPException, OSError):
-        smtp.close()
-        raise
-
-    return smtp, sender
-
-
-def send_temporary_password_email(smtp, sender, recipient, name, password):
-    message = EmailMessage()
-    message["Subject"] = "Your temporary Internship System password"
-    message["From"] = sender
-    message["To"] = recipient
-    message.set_content(
-        f"""Hello {name},
-
-Your Internship Information and Progress Tracking System account is ready.
-
-Temporary password: {password}
-
-For your security, you must change this password after your first login.
-"""
-    )
-    smtp.send_message(message)
 
 
 # Login page
@@ -2335,8 +2296,6 @@ def create_account():
 
         connection = None
         cursor = None
-        smtp = None
-
         # Check selected role
         if role not in ["Student", "Lecturer"]:
             return render_template(
@@ -2411,24 +2370,9 @@ def create_account():
                 )
 
         try:
-            smtp, mail_sender = connect_email_service()
-        except (RuntimeError, smtplib.SMTPException, OSError, ValueError):
-            app.logger.exception("Email service unavailable during account creation.")
-            return render_template(
-                "create_account.html",
-                error=(
-                    "Email service is unavailable. The account was not "
-                    "created; check the Gmail SMTP configuration."
-                ),
-                selected_role=role,
-                form_data=request.form,
-                faculties=faculties
-            )
-
-        try:
 
             # Generate temporary password
-            temporary_password = secrets.token_urlsafe(9)
+            temporary_password = generate_temporary_password()
 
             # Hash password before saving
             password_hash = generate_password_hash(
@@ -2486,37 +2430,13 @@ def create_account():
 
             connection.commit()
 
-            try:
-                send_temporary_password_email(
-                    smtp,
-                    mail_sender,
-                    email,
-                    account_name,
-                    temporary_password
-                )
-                email_sent = True
-            except (
-                smtplib.SMTPException,
-                OSError,
-                UnicodeError,
-                ValueError
-            ):
-                app.logger.exception(
-                    "Temporary password email failed for %s.",
-                    email
-                )
-                email_sent = False
-
             return render_template(
                 "create_account.html",
                 success=True,
                 account_role=role,
                 account_name=account_name,
                 email=email,
-                email_sent=email_sent,
-                temporary_password=(
-                    None if email_sent else temporary_password
-                ),
+                temporary_password=temporary_password,
                 selected_role=role,
                 faculties=faculties
             )
@@ -2550,9 +2470,6 @@ def create_account():
 
             if connection:
                 connection.close()
-
-            if smtp:
-                smtp.close()
 
     return render_template(
         "create_account.html",
@@ -2606,10 +2523,7 @@ def bulk_create_students():
 
         connection = None
         cursor = None
-        smtp = None
-
-        created_accounts = []
-        skipped_accounts = []
+        account_results = []
 
         try:
             content = csv_file.read().decode("utf-8-sig")
@@ -2630,19 +2544,6 @@ def bulk_create_students():
                 flash("Invalid CSV format. Please use the provided template.", "error")
                 return redirect(url_for("bulk_create_students"))
 
-            try:
-                smtp, mail_sender = connect_email_service()
-            except (RuntimeError, smtplib.SMTPException, OSError, ValueError):
-                app.logger.exception(
-                    "Email service unavailable during bulk account creation."
-                )
-                flash(
-                    "Email service is unavailable. No accounts were created; "
-                    "check the Gmail SMTP configuration.",
-                    "error"
-                )
-                return redirect(url_for("bulk_create_students"))
-
             connection = get_db_connection()
             cursor = connection.cursor()
 
@@ -2661,8 +2562,12 @@ def bulk_create_students():
                     faculty,
                     programme
                 ]):
-                    skipped_accounts.append({
+                    account_results.append({
+                        "result": "Skipped",
                         "row": row_number,
+                        "student_number": student_number,
+                        "student_name": student_name,
+                        "email": email,
                         "reason": "Missing required information."
                     })
                     continue
@@ -2681,14 +2586,18 @@ def bulk_create_students():
                     )
 
                     if cursor.fetchone():
-                        skipped_accounts.append({
+                        account_results.append({
+                            "result": "Skipped",
                             "row": row_number,
+                            "student_number": student_number,
+                            "student_name": student_name,
+                            "email": email,
                             "reason": "Duplicate email or student number."
                         })
                         continue
 
                     # Generate temporary password
-                    temporary_password = secrets.token_urlsafe(9)
+                    temporary_password = generate_temporary_password()
 
                     password_hash = generate_password_hash(
                         temporary_password
@@ -2725,35 +2634,14 @@ def bulk_create_students():
 
                     connection.commit()
 
-                    try:
-                        send_temporary_password_email(
-                            smtp,
-                            mail_sender,
-                            email,
-                            student_name,
-                            temporary_password
-                        )
-                        email_sent = True
-                    except (
-                        smtplib.SMTPException,
-                        OSError,
-                        UnicodeError,
-                        ValueError
-                    ):
-                        app.logger.exception(
-                            "Temporary password email failed for %s.",
-                            email
-                        )
-                        email_sent = False
-
-                    created_accounts.append({
+                    account_results.append({
+                        "result": "Created",
+                        "row": row_number,
                         "student_number": student_number,
                         "student_name": student_name,
                         "email": email,
-                        "email_sent": email_sent,
-                        "temporary_password": (
-                            None if email_sent else temporary_password
-                        )
+                        "temporary_password": temporary_password,
+                        "reason": ""
                     })
 
                 except mysql.connector.Error as error:
@@ -2765,17 +2653,49 @@ def bulk_create_students():
                     else:
                         reason = "Database error while creating account."
 
-                    skipped_accounts.append({
+                    account_results.append({
+                        "result": "Skipped",
                         "row": row_number,
+                        "student_number": student_number,
+                        "student_name": student_name,
+                        "email": email,
                         "reason": reason
                     })
 
-            return render_template(
-                "bulk_create_students.html",
-                created_accounts=created_accounts,
-                skipped_accounts=skipped_accounts,
-                completed=True
+            output = io.StringIO(newline="")
+            writer = csv.writer(output)
+            writer.writerow([
+                "Result",
+                "Input Row",
+                "Student Number",
+                "Student Name",
+                "Email",
+                "Temporary Password",
+                "Details"
+            ])
+
+            for account in account_results:
+                writer.writerow([
+                    account["result"],
+                    account["row"],
+                    csv_safe_value(account["student_number"]),
+                    csv_safe_value(account["student_name"]),
+                    csv_safe_value(account["email"]),
+                    account.get("temporary_password", ""),
+                    csv_safe_value(account["reason"])
+                ])
+
+            response = Response(
+                "\ufeff" + output.getvalue(),
+                content_type="text/csv; charset=utf-8",
+                headers={
+                    "Content-Disposition":
+                        "attachment; filename=student-account-results.csv",
+                    "Cache-Control": "no-store",
+                    "Pragma": "no-cache"
+                }
             )
+            return response
 
         except (mysql.connector.Error, UnicodeDecodeError, csv.Error) as error:
 
@@ -2792,9 +2712,6 @@ def bulk_create_students():
 
             if connection:
                 connection.close()
-
-            if smtp:
-                smtp.close()
 
     return render_template("bulk_create_students.html")
 
@@ -2919,8 +2836,6 @@ def edit_account(user_id):
 
     connection = None
     cursor = None
-    smtp = None
-
     try:
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
@@ -2995,29 +2910,6 @@ def edit_account(user_id):
                     account=account,
                     faculties=faculties
                 )
-
-            if new_password:
-                try:
-                    smtp, mail_sender = connect_email_service()
-                except (
-                    RuntimeError,
-                    smtplib.SMTPException,
-                    OSError,
-                    ValueError
-                ):
-                    app.logger.exception(
-                        "Email service unavailable during password reset."
-                    )
-                    flash(
-                        "Password was not changed because email service is "
-                        "unavailable. Check the Gmail SMTP configuration.",
-                        "error"
-                    )
-                    return render_template(
-                        "edit_account.html",
-                        account=account,
-                        faculties=faculties
-                    )
 
             if account["role"] == "Student":
                 student_name = request.form.get("student_name", "").strip()
@@ -3103,42 +2995,11 @@ def edit_account(user_id):
             connection.commit()
 
             if new_password:
-                account_name = (
-                    account.get("student_name")
-                    or account.get("lecturer_name")
-                    or email
+                flash(
+                    "Account updated. Share the temporary password securely "
+                    "with the user; they must change it at next login.",
+                    "success"
                 )
-
-                try:
-                    send_temporary_password_email(
-                        smtp,
-                        mail_sender,
-                        email,
-                        account_name,
-                        new_password
-                    )
-                except (
-                    smtplib.SMTPException,
-                    OSError,
-                    UnicodeError,
-                    ValueError
-                ):
-                    app.logger.exception(
-                        "Password reset email failed for %s.",
-                        email
-                    )
-                    flash(
-                        "Account password was updated, but the email could "
-                        "not be sent. Edit this account to set and email a "
-                        "new temporary password.",
-                        "error"
-                    )
-                else:
-                    flash(
-                        "Account updated and temporary password emailed. "
-                        "The user must change it at next login.",
-                        "success"
-                    )
             else:
                 flash("Account updated successfully.", "success")
 
@@ -3167,9 +3028,6 @@ def edit_account(user_id):
 
         if connection:
             connection.close()
-
-        if smtp:
-            smtp.close()
 
 # Delete Student, Lecturer or another Admin Account
 @app.route("/admin/accounts/<int:user_id>/delete", methods=["POST"])
@@ -3614,6 +3472,7 @@ def submit_report():
         "student_dashboard" if role == "Student" else "lecturer_dashboard"
     )
     error_message = None
+    load_my_reports = True
 
     if request.method == "POST":
         category = request.form.get("category", "").strip()
@@ -3658,6 +3517,7 @@ def submit_report():
                     connection.rollback()
 
                 app.logger.exception("Unable to save a user report.")
+                load_my_reports = False
                 if error.errno == 1146:
                     error_message = (
                         "The report service is not set up yet. Ask the "
@@ -3675,12 +3535,49 @@ def submit_report():
                 if connection:
                     connection.close()
 
+    my_reports = []
+    if load_my_reports:
+        connection = None
+        cursor = None
+
+        try:
+            connection = get_db_connection()
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute(
+                """
+                SELECT report_id, category, subject, status, created_at
+                FROM user_reports
+                WHERE reporter_user_id = %s
+                ORDER BY created_at DESC, report_id DESC
+                """,
+                (session.get("user_id"),)
+            )
+            my_reports = cursor.fetchall()
+
+        except mysql.connector.Error as error:
+            app.logger.exception("Unable to load a user's reports.")
+            if error.errno == 1146:
+                error_message = (
+                    "The report service is not set up yet. Ask the "
+                    "administrator to run migrations/20261228_user_reports.sql."
+                )
+            else:
+                error_message = "Unable to load your reports. Please try again."
+
+        finally:
+            if cursor:
+                cursor.close()
+
+            if connection:
+                connection.close()
+
     return render_template(
         "submit_report.html",
         categories=REPORT_CATEGORIES,
         dashboard_endpoint=dashboard_endpoint,
         form_data=request.form if request.method == "POST" else {},
-        error=error_message
+        error=error_message,
+        my_reports=my_reports
     )
 
 
@@ -3810,6 +3707,50 @@ def update_report_status(report_id):
 
         app.logger.exception("Unable to update report status.")
         flash("Unable to update report status. Please try again.", "error")
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+    return redirect(url_for("admin_reports"))
+
+
+@app.route(
+    "/admin/reports/<int:report_id>/delete",
+    methods=["POST"]
+)
+def delete_report(report_id):
+
+    if session.get("role") != "Admin":
+        return redirect(url_for("home"))
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            "DELETE FROM user_reports WHERE report_id = %s",
+            (report_id,)
+        )
+
+        if cursor.rowcount:
+            connection.commit()
+            flash("Report deleted.", "success")
+        else:
+            connection.rollback()
+            flash("Report not found.", "error")
+
+    except mysql.connector.Error:
+        if connection:
+            connection.rollback()
+
+        app.logger.exception("Unable to delete a report.")
+        flash("Unable to delete the report. Please try again.", "error")
 
     finally:
         if cursor:

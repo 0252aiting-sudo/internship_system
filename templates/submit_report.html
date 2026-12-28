@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Submit a Report</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=1">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
 </head>
 <body class="admin-page-body">
 <main class="admin-internship-page">
@@ -29,9 +29,9 @@
 
     <section class="internship-section">
         <p class="report-privacy-note">
-            Your account identity and report are visible to Admin only. Other
-            students and lecturers cannot view your submission. Do not include
-            passwords or other login credentials.
+            Only you and Admin can view your reports and their statuses. Admin
+            can see your account identity; other students and lecturers cannot.
+            Do not include passwords or other login credentials.
         </p>
 
         {% if error %}
@@ -62,6 +62,27 @@
                 Submit to Admin
             </button>
         </form>
+    </section>
+
+    <section class="internship-section my-reports-section">
+        <h2>My Reports &amp; Status</h2>
+        {% if my_reports %}
+            <div class="my-report-list">
+                {% for report in my_reports %}
+                <article class="my-report-card">
+                    <div>
+                        <h3>{{ report.subject }}</h3>
+                        <p>{{ report.category }} · {{ report.created_at }}</p>
+                    </div>
+                    <span class="report-status report-status-{{ report.status|lower|replace(' ', '-') }}">
+                        {{ report.status }}
+                    </span>
+                </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="report-empty-state">You have not submitted any reports yet.</p>
+        {% endif %}
     </section>
 </main>
 </body>

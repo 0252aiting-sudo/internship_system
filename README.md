@@ -31,6 +31,7 @@ It provides different functions based on user roles:
 - Bulk student account creation.
 - Password hashing.
 - Forced password change for accounts using temporary passwords.
+- Show single-account temporary passwords to Admin and download bulk credentials as CSV; account passwords are not emailed.
 
 ### 2. Lecturer Assignment Management
 - Assign lecturers using faculty values from student accounts and programme level.
@@ -61,8 +62,8 @@ It provides different functions based on user roles:
 
 ### 7. Private Report Channel
 - Allow students and lecturers to report concerns directly to administrators.
-- Restrict report identity and content to administrators.
-- Allow administrators to track reports as Open, In Progress, or Resolved.
+- Let each submitter view their own reports and current statuses; other users cannot see them.
+- Allow administrators to review, update, and delete reports as Open, In Progress, or Resolved.
 
 ## Technologies Used
 
@@ -204,8 +205,7 @@ pip install -r requirements.txt
 
 Create a `.env` file in the project root directory.
 
-Add the following environment variables with your own database credentials and
-Gmail SMTP app-password settings:
+Add the following environment variables with your own database credentials:
 
 ```env
 SECRET_KEY=your_secret_key
@@ -214,17 +214,13 @@ DB_USER=your_database_username
 DB_PASSWORD=your_database_password
 DB_NAME=your_database_name
 DB_SSL_CA=your_CA_certificate_content
-MAIL_SERVER=smtp.gmail.com
-MAIL_PORT=587
-MAIL_USERNAME=your_gmail_address
-MAIL_PASSWORD=your_google_app_password
-MAIL_FROM=your_gmail_address
 ```
 
 A compatible MySQL or TiDB database with the required tables must be configured before running the application.
-For Gmail SMTP, enable 2-Step Verification and create an App Password. Paste
-the App Password without spaces. Do not use your normal Gmail password or
-commit mail credentials to Git.
+The application does not send account passwords by email. A single-account
+temporary password is shown to Admin after creation; bulk creation downloads
+a CSV containing the generated passwords. Share these credentials securely
+and delete the CSV after distribution.
 
 ### 5. Run the Application
 
@@ -256,15 +252,16 @@ Start Command:
 gunicorn app:app
 ```
 
-Database credentials, Gmail SMTP settings, and the Flask secret key are
-configured through environment variables in Render.
+Database credentials and the Flask secret key are configured through
+environment variables in Render.
 
 ## Security Notes
 
 - Database credentials and the Flask `SECRET_KEY` are stored as environment variables.
 - Passwords are stored using password hashing.
-- New and reset passwords are temporary, emailed to the account address, and
-  must be changed at the next login.
+- New and reset passwords are temporary and must be changed at the next login.
+- Bulk account CSV files contain plaintext temporary passwords; restrict access
+  and delete them after securely distributing the credentials.
 - The `.env` file is excluded from Git tracking.
 - The `isrgrootx1.pem` file is a public CA root certificate used for TLS certificate verification. It is not a private key.
 - Do not publish real user passwords or private credentials.

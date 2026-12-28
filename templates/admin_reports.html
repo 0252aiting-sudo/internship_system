@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Report Inbox</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=1">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
 </head>
 <body class="admin-page-body">
 <main class="admin-internship-page">
@@ -60,22 +60,32 @@
                         <p>{{ report.description }}</p>
                     </details>
 
-                    <form method="POST"
-                          action="{{ url_for('update_report_status', report_id=report.report_id) }}"
-                          class="report-status-form">
-                        <label for="status-{{ report.report_id }}">Update status</label>
-                        <select id="status-{{ report.report_id }}" name="status">
-                            {% for status in statuses %}
-                            <option value="{{ status }}"
-                                {% if report.status == status %}selected{% endif %}>
-                                {{ status }}
-                            </option>
-                            {% endfor %}
-                        </select>
-                        <button type="submit" class="dashboard-action">
-                            Save Status
-                        </button>
-                    </form>
+                    <div class="report-admin-actions">
+                        <form method="POST"
+                              action="{{ url_for('update_report_status', report_id=report.report_id) }}"
+                              class="report-status-form">
+                            <label for="status-{{ report.report_id }}">Update status</label>
+                            <select id="status-{{ report.report_id }}" name="status">
+                                {% for status in statuses %}
+                                <option value="{{ status }}"
+                                    {% if report.status == status %}selected{% endif %}>
+                                    {{ status }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="dashboard-action">
+                                Save Status
+                            </button>
+                        </form>
+                        <form method="POST"
+                              action="{{ url_for('delete_report', report_id=report.report_id) }}"
+                              class="report-delete-form"
+                              onsubmit="return confirm('Delete this report permanently?');">
+                            <button type="submit" class="dashboard-action report-delete-button">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
                 </article>
                 {% endfor %}
             </div>
