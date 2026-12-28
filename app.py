@@ -5,6 +5,7 @@ import csv
 import io
 import tempfile
 from io import BytesIO
+import time
 
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -52,33 +53,34 @@ def allowed_offer_letter_file(filename):
     )
 
 
-# Connect to MySQL
+CA_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "isrgrootx1.pem"
+)
+
 
 def get_db_connection():
-    ca_cert = os.getenv("DB_SSL_CA")
-    ssl_options = {}
+    start_time = time.perf_counter()
 
-    if ca_cert:
-        ca_path = os.path.join(tempfile.gettempdir(), "tidb-ca.pem")
-
-        with open(ca_path, "w", encoding="utf-8") as cert_file:
-            cert_file.write(ca_cert)
-
-        ssl_options = {
-            "ssl_ca": ca_path,
-            "ssl_verify_cert": True,
-            "ssl_verify_identity": True
-        }
-
-    return mysql.connector.connect(
+    connection = mysql.connector.connect(
         host=os.getenv("DB_HOST"),
         port=4000,
         user=os.getenv("DB_USER"),
         password=os.getenv("DB_PASSWORD"),
         database=os.getenv("DB_NAME"),
-        **ssl_options
+        ssl_ca=CA_PATH,
+        ssl_verify_cert=True,
+        ssl_verify_identity=True
     )
 
+    elapsed = time.perf_counter() - start_time
+
+    app.logger.warning(
+        "DATABASE CONNECTION TIME: %.3f seconds",
+        elapsed
+    )
+
+    return connection
 
 
 # Login page
@@ -230,7 +232,7 @@ def change_password():
             if cursor:
                 cursor.close()
 
-            if connection and connection.is_connected():
+            if connection:
                 connection.close()
 
     return render_template("change_password.html")
@@ -420,11 +422,13 @@ def manage_opportunities():
         # Get all internship documents
         cursor.execute(
             """
-            SELECT d.*, o.company_name, o.position
-            FROM internship_documents d
-            LEFT JOIN internship_opportunities o
-            ON d.opportunity_id = o.opportunity_id
-            ORDER BY d.document_id DESC
+            SELECT
+                document_id,
+                document_name,
+                document_type,
+                opportunity_id
+            FROM internship_documents
+            ORDER BY document_id DESC
             """
         )
 
@@ -448,7 +452,7 @@ def manage_opportunities():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -532,7 +536,7 @@ def edit_opportunity(opportunity_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -600,7 +604,7 @@ def delete_opportunity(opportunity_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
     return redirect(url_for("manage_opportunities"))
@@ -663,7 +667,7 @@ def download_internship_document(document_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -833,7 +837,7 @@ def manage_weekly_records():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -890,7 +894,7 @@ def download_weekly_report(report_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -956,7 +960,7 @@ def delete_weekly_report(report_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
     return redirect(url_for("manage_weekly_records"))
@@ -1013,7 +1017,7 @@ def delete_internship_document(document_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
     return redirect(url_for("manage_opportunities"))
@@ -1173,7 +1177,7 @@ def lecturer_progress():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -1239,7 +1243,7 @@ def lecturer_download_report(report_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -1311,7 +1315,7 @@ def lecturer_download_offer_letter(student_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -1493,7 +1497,8 @@ def manage_student_internship():
 
         cursor.execute(
             """
-            SELECT *
+            SELECT company_name, contact_number, company_location,
+                start_date, end_date, offer_letter_path, offer_letter_name
             FROM internship_records
             WHERE student_id = %s
             """,
@@ -1528,7 +1533,7 @@ def manage_student_internship():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -1586,7 +1591,7 @@ def download_offer_letter():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -1651,7 +1656,7 @@ def delete_offer_letter():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
     return redirect(url_for("manage_student_internship"))
@@ -1671,11 +1676,13 @@ def student_dashboard():
         cursor = connection.cursor(dictionary=True)
 
         # LEFT JOIN: students without internship info still get a row
+        query_start = time.perf_counter()
+
         cursor.execute(
             """
             SELECT ir.start_date,
-                   ir.end_date,
-                   COUNT(DISTINCT w.week_number) AS report_count
+                ir.end_date,
+                COUNT(DISTINCT w.week_number) AS report_count
             FROM students s
             LEFT JOIN internship_records ir
                 ON s.student_id = ir.student_id
@@ -1684,12 +1691,19 @@ def student_dashboard():
                 AND w.week_number BETWEEN 1 AND 12
             WHERE s.user_id = %s
             GROUP BY s.student_id, ir.internship_id,
-                     ir.start_date, ir.end_date
+                    ir.start_date, ir.end_date
             """,
             (session.get("user_id"),)
         )
 
         rows = cursor.fetchall()
+
+        query_elapsed = time.perf_counter() - query_start
+
+        app.logger.warning(
+            "STUDENT DASHBOARD SQL TIME: %.3f seconds",
+            query_elapsed
+        )
         internship = rows[0] if rows else None
 
         return render_template(
@@ -1708,7 +1722,7 @@ def student_dashboard():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -1768,7 +1782,7 @@ def student_opportunities():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -1816,7 +1830,7 @@ def download_student_document(document_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -1989,7 +2003,7 @@ def create_account():
             if cursor:
                 cursor.close()
 
-            if connection and connection.is_connected():
+            if connection:
                 connection.close()
 
     return render_template(
@@ -2189,7 +2203,7 @@ def bulk_create_students():
             if cursor:
                 cursor.close()
 
-            if connection and connection.is_connected():
+            if connection:
                 connection.close()
 
     return render_template("bulk_create_students.html")
@@ -2277,7 +2291,7 @@ def manage_accounts():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -2392,7 +2406,7 @@ def edit_account(user_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -2489,7 +2503,7 @@ def delete_account(user_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
     return redirect(url_for("manage_accounts"))
@@ -2627,7 +2641,7 @@ def manage_lecturer_assignments():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 
@@ -2665,7 +2679,7 @@ def delete_lecturer_assignment(assignment_id):
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
     return redirect(url_for("manage_lecturer_assignments"))
@@ -2686,11 +2700,12 @@ def view_profile():
     cursor = None
 
     try:
-        connection = get_db_connection()
-        cursor = connection.cursor(dictionary=True)
 
         # Get Student Profile
         if role == "Student":
+
+            connection = get_db_connection()
+            cursor = connection.cursor(dictionary=True)
 
             cursor.execute(
                 """
@@ -2711,6 +2726,9 @@ def view_profile():
 
         # Get Lecturer Profile
         elif role == "Lecturer":
+
+            connection = get_db_connection()
+            cursor = connection.cursor(dictionary=True)
 
             cursor.execute(
                 """
@@ -2756,7 +2774,7 @@ def view_profile():
         if cursor:
             cursor.close()
 
-        if connection and connection.is_connected():
+        if connection:
             connection.close()
 
 

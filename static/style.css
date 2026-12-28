@@ -1611,3 +1611,107 @@ td form {
         width: 100%;
     }
 }
+
+/* Student internship information page */
+.admin-page-body {
+    background:
+        radial-gradient(ellipse at 12% 0, rgba(15, 118, 110, .10), transparent 34%),
+        var(--bg);
+}
+
+.admin-page-body .admin-internship-page {
+    width: min(920px, calc(100% - 40px));
+    margin: clamp(24px, 5vh, 56px) auto;
+}
+
+.admin-page-body .page-back-button {
+    margin-bottom: 24px;
+    padding: 10px 16px;
+}
+
+.admin-page-body .internship-page-header {
+    margin-bottom: 26px;
+}
+
+.admin-page-body .internship-page-header h1 {
+    margin-bottom: 8px;
+    font-size: clamp(28px, 4vw, 36px);
+    letter-spacing: -.03em;
+}
+
+.admin-page-body .internship-page-header p {
+    color: var(--muted);
+    font-size: 16px;
+}
+
+.admin-page-body .internship-section {
+    padding: clamp(22px, 4vw, 34px);
+    border: 1px solid rgba(221, 229, 232, .9);
+    border-radius: 18px;
+    box-shadow: 0 14px 36px rgba(23, 42, 58, .08);
+}
+
+.admin-page-body .internship-section > h2 {
+    margin-bottom: 24px;
+    color: var(--ink);
+    font-size: 20px;
+}
+
+.admin-page-body .student-internship-form {
+    column-gap: 24px;
+}
+
+.admin-page-body .student-internship-form label {
+    color: #314653;
+    line-height: 1.4;
+}
+
+.admin-page-body .student-internship-form textarea {
+    min-height: 120px;
+    resize: vertical;
+}
+
+.admin-page-body .student-internship-form input[type="file"] {
+    padding: 10px;
+    border-style: dashed;
+    background: #f8fbfb;
+    cursor: pointer;
+}
+
+.admin-page-body .student-internship-form input[type="file"]::file-selector-button {
+    margin-right: 12px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: #e3f2f0;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.admin-page-body .student-internship-form > button[type="submit"]:last-of-type {
+    min-height: 46px;
+    margin-top: 6px;
+    border-radius: 9px;
+}
+
+.admin-page-body .offer-file {
+    border-color: #d7e5e5;
+    background: #f5f9f9;
+}
+
+@media (max-width: 600px) {
+    .admin-page-body .admin-internship-page {
+        width: calc(100% - 28px);
+        margin: 20px auto;
+    }
+
+    .admin-page-body .internship-section {
+        padding: 22px 18px;
+    }
+
+    .admin-page-body .student-internship-form {
+        column-gap: 0;
+    }
+}
