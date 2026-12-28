@@ -7,7 +7,7 @@
     <title>Student Dashboard</title>
 
     <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}?v=2">
+          href="{{ url_for('static', filename='style.css') }}?v=3">
 </head>
 
 <body>
@@ -94,22 +94,15 @@
                     </a>
                 </div>
 
-                <div class="dashboard-card">
-                    <h3>Submit a Private Report</h3>
-                    <p>
-                        Report a concern to Admin. Only Admin can see your
-                        identity and submission.
-                    </p>
-                    <a href="{{ url_for('submit_report') }}" class="dashboard-action">
-                        Submit a Report
-                    </a>
-                </div>
-
             </div>
 
         </main>
 
     </div>
+
+    <a href="{{ url_for('submit_report') }}" class="report-fab">
+        Submit a Report
+    </a>
 
 </body>
 </html>

@@ -70,38 +70,6 @@ class SupportingDocumentTests(unittest.TestCase):
         self.assertEqual(parameters, (123, 42))
 
 
-class FacultyManagementTests(unittest.TestCase):
-    def test_admin_can_add_a_faculty(self):
-        client = app.app.test_client()
-        with client.session_transaction() as session:
-            session["user_id"] = 1
-            session["role"] = "Admin"
-
-        connection = Mock()
-        cursor = connection.cursor.return_value
-        cursor.fetchone.return_value = None
-
-        with patch("app.get_db_connection", return_value=connection):
-            response = client.post(
-                "/admin/faculties",
-                data={
-                    "action": "add",
-                    "faculty_name": "Faculty of Engineering"
-                }
-            )
-
-        self.assertEqual(response.status_code, 302)
-        self.assertIn(
-            "INSERT INTO faculties (faculty_name)",
-            cursor.execute.call_args.args[0]
-        )
-        self.assertEqual(
-            cursor.execute.call_args.args[1],
-            ("Faculty of Engineering",)
-        )
-        connection.commit.assert_called_once()
-
-
 class LecturerFacultyTests(unittest.TestCase):
     def _post_lecturer_account(self, faculty_value):
         client = app.app.test_client()
@@ -112,7 +80,7 @@ class LecturerFacultyTests(unittest.TestCase):
         faculty_connection = Mock()
         faculty_cursor = faculty_connection.cursor.return_value
         faculty_cursor.fetchall.return_value = [
-            {"faculty_id": 1, "faculty_name": "FCIT"}
+            {"faculty_name": "FCIT"}
         ]
 
         account_connection = Mock()

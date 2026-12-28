@@ -3,7 +3,7 @@
 <html>
 <head>
     <title>Lecturer Dashboard</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 </head>
 
@@ -53,22 +53,15 @@
                     </a>
                 </div>
 
-                <div class="dashboard-card">
-                    <h3>Submit a Private Report</h3>
-                    <p>
-                        Report a concern to Admin. Only Admin can see your
-                        identity and submission.
-                    </p>
-                    <a href="{{ url_for('submit_report') }}" class="dashboard-action">
-                        Submit a Report
-                    </a>
-                </div>
-
             </div>
 
         </div>
 
     </div>
+
+    <a href="{{ url_for('submit_report') }}" class="report-fab">
+        Submit a Report
+    </a>
 
 </body>
 </html>

@@ -93,17 +93,6 @@ def allowed_offer_letter_file(filename):
     )
 
 
-def ensure_faculty_exists(cursor, faculty_name):
-    cursor.execute(
-        """
-        INSERT INTO faculties (faculty_name)
-        VALUES (%s)
-        ON DUPLICATE KEY UPDATE faculty_name = VALUES(faculty_name)
-        """,
-        (faculty_name,)
-    )
-
-
 CA_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "isrgrootx1.pem"
@@ -165,7 +154,12 @@ def fetch_faculty_options():
     try:
         cursor = connection.cursor(dictionary=True)
         cursor.execute(
-            "SELECT faculty_id, faculty_name FROM faculties ORDER BY faculty_name"
+            """
+            SELECT DISTINCT faculty AS faculty_name
+            FROM students
+            WHERE faculty IS NOT NULL AND TRIM(faculty) <> ''
+            ORDER BY faculty
+            """
         )
         return cursor.fetchall()
     finally:
@@ -2459,8 +2453,6 @@ def create_account():
             # Save Student or Lecturer information
             if role == "Student":
 
-                ensure_faculty_exists(cursor, faculty)
-
                 cursor.execute(
                     """
                     INSERT INTO students
@@ -2715,8 +2707,6 @@ def bulk_create_students():
                     user_id = cursor.lastrowid
 
                     # Create student information
-                    ensure_faculty_exists(cursor, faculty)
-
                     cursor.execute(
                         """
                         INSERT INTO students
@@ -2962,7 +2952,12 @@ def edit_account(user_id):
             return redirect(url_for("manage_accounts"))
 
         cursor.execute(
-            "SELECT faculty_id, faculty_name FROM faculties ORDER BY faculty_name"
+            """
+            SELECT DISTINCT faculty AS faculty_name
+            FROM students
+            WHERE faculty IS NOT NULL AND TRIM(faculty) <> ''
+            ORDER BY faculty
+            """
         )
         faculties = cursor.fetchall()
 
@@ -3037,8 +3032,6 @@ def edit_account(user_id):
                         account=account,
                         faculties=faculties
                     )
-
-                ensure_faculty_exists(cursor, faculty)
 
                 cursor.execute(
                     """
@@ -3289,179 +3282,6 @@ def delete_account(user_id):
 # Admin - Manage Lecturer Assignments
 # ==========================================================
 
-@app.route("/admin/faculties", methods=["GET", "POST"])
-def manage_faculties():
-
-    if session.get("role") != "Admin":
-        return redirect(url_for("home"))
-
-    connection = None
-    cursor = None
-
-    try:
-        connection = get_db_connection()
-        cursor = connection.cursor(dictionary=True)
-
-        if request.method == "POST":
-            action = request.form.get("action", "").strip()
-
-            if action == "add":
-                faculty_name = request.form.get("faculty_name", "").strip()
-
-                if not faculty_name or len(faculty_name) > 255:
-                    flash("Faculty name must be between 1 and 255 characters.", "error")
-                    return redirect(url_for("manage_faculties"))
-
-                cursor.execute(
-                    "SELECT faculty_id FROM faculties WHERE LOWER(faculty_name) = LOWER(%s)",
-                    (faculty_name,)
-                )
-                if cursor.fetchone():
-                    flash("That faculty already exists.", "error")
-                    return redirect(url_for("manage_faculties"))
-
-                cursor.execute(
-                    "INSERT INTO faculties (faculty_name) VALUES (%s)",
-                    (faculty_name,)
-                )
-                connection.commit()
-                flash("Faculty added successfully.", "success")
-
-            elif action == "rename":
-                faculty_id = request.form.get("faculty_id", type=int)
-                faculty_name = request.form.get("faculty_name", "").strip()
-
-                if not faculty_id or not faculty_name or len(faculty_name) > 255:
-                    flash("Please enter a valid faculty name.", "error")
-                    return redirect(url_for("manage_faculties"))
-
-                cursor.execute(
-                    "SELECT faculty_name FROM faculties WHERE faculty_id = %s",
-                    (faculty_id,)
-                )
-                current_faculty = cursor.fetchone()
-
-                if not current_faculty:
-                    flash("Faculty not found.", "error")
-                    return redirect(url_for("manage_faculties"))
-
-                old_name = current_faculty["faculty_name"]
-
-                cursor.execute(
-                    """
-                    SELECT faculty_id
-                    FROM faculties
-                    WHERE LOWER(faculty_name) = LOWER(%s)
-                      AND faculty_id <> %s
-                    """,
-                    (faculty_name, faculty_id)
-                )
-                if cursor.fetchone():
-                    flash("That faculty name is already in use.", "error")
-                    return redirect(url_for("manage_faculties"))
-
-                cursor.execute(
-                    "UPDATE students SET faculty = %s WHERE faculty = %s",
-                    (faculty_name, old_name)
-                )
-                cursor.execute(
-                    "UPDATE lecturer_assignments SET faculty = %s WHERE faculty = %s",
-                    (faculty_name, old_name)
-                )
-                cursor.execute(
-                    "UPDATE faculties SET faculty_name = %s WHERE faculty_id = %s",
-                    (faculty_name, faculty_id)
-                )
-                connection.commit()
-                flash("Faculty updated successfully.", "success")
-
-            elif action == "delete":
-                faculty_id = request.form.get("faculty_id", type=int)
-
-                cursor.execute(
-                    "SELECT faculty_name FROM faculties WHERE faculty_id = %s",
-                    (faculty_id,)
-                )
-                faculty = cursor.fetchone()
-
-                if not faculty:
-                    flash("Faculty not found.", "error")
-                    return redirect(url_for("manage_faculties"))
-
-                cursor.execute(
-                    "SELECT COUNT(*) AS total FROM students WHERE faculty = %s",
-                    (faculty["faculty_name"],)
-                )
-                student_count = cursor.fetchone()["total"]
-
-                cursor.execute(
-                    """
-                    SELECT COUNT(*) AS total
-                    FROM lecturer_assignments
-                    WHERE faculty = %s
-                    """,
-                    (faculty["faculty_name"],)
-                )
-                assignment_count = cursor.fetchone()["total"]
-
-                if student_count or assignment_count:
-                    flash(
-                        "This faculty is still used by student records or "
-                        "lecturer assignments. Rename it or remove those "
-                        "records first.",
-                        "error"
-                    )
-                    return redirect(url_for("manage_faculties"))
-
-                cursor.execute(
-                    "DELETE FROM faculties WHERE faculty_id = %s",
-                    (faculty_id,)
-                )
-                connection.commit()
-                flash("Faculty removed successfully.", "success")
-
-            else:
-                flash("Invalid faculty action.", "error")
-
-            return redirect(url_for("manage_faculties"))
-
-        cursor.execute(
-            """
-            SELECT
-                f.faculty_id,
-                f.faculty_name,
-                COUNT(DISTINCT s.student_id) AS student_count,
-                COUNT(DISTINCT la.assignment_id) AS assignment_count
-            FROM faculties f
-            LEFT JOIN students s ON s.faculty = f.faculty_name
-            LEFT JOIN lecturer_assignments la ON la.faculty = f.faculty_name
-            GROUP BY f.faculty_id, f.faculty_name
-            ORDER BY f.faculty_name
-            """
-        )
-        faculties = cursor.fetchall()
-
-        return render_template(
-            "manage_faculties.html",
-            faculties=faculties
-        )
-
-    except mysql.connector.Error as error:
-        if connection:
-            connection.rollback()
-
-        app.logger.exception("Unable to manage faculties.")
-        flash("Unable to manage faculties. Please try again.", "error")
-        return redirect(url_for("admin_dashboard"))
-
-    finally:
-        if cursor:
-            cursor.close()
-
-        if connection:
-            connection.close()
-
-
 @app.route("/admin/lecturer-assignments", methods=["GET", "POST"])
 def manage_lecturer_assignments():
 
@@ -3486,7 +3306,7 @@ def manage_lecturer_assignments():
                 return redirect(url_for("manage_lecturer_assignments"))
 
             cursor.execute(
-                "SELECT faculty_id FROM faculties WHERE faculty_name = %s",
+                "SELECT faculty FROM students WHERE faculty = %s LIMIT 1",
                 (faculty,)
             )
             faculty_exists = cursor.fetchone()
@@ -3538,9 +3358,10 @@ def manage_lecturer_assignments():
 
         cursor.execute(
             """
-            SELECT faculty_id, faculty_name AS faculty
-            FROM faculties
-            ORDER BY faculty_name
+            SELECT DISTINCT faculty
+            FROM students
+            WHERE faculty IS NOT NULL AND TRIM(faculty) <> ''
+            ORDER BY faculty
             """
         )
         faculties = cursor.fetchall()
@@ -3832,14 +3653,20 @@ def submit_report():
                 )
                 return redirect(url_for("submit_report"))
 
-            except mysql.connector.Error:
+            except mysql.connector.Error as error:
                 if connection:
                     connection.rollback()
 
                 app.logger.exception("Unable to save a user report.")
-                error_message = (
-                    "The report could not be submitted. Please try again."
-                )
+                if error.errno == 1146:
+                    error_message = (
+                        "The report service is not set up yet. Ask the "
+                        "administrator to run migrations/20261228_user_reports.sql."
+                    )
+                else:
+                    error_message = (
+                        "The report could not be submitted. Please try again."
+                    )
 
             finally:
                 if cursor:
@@ -3911,9 +3738,22 @@ def admin_reports():
             statuses=REPORT_STATUSES
         )
 
-    except mysql.connector.Error:
+    except mysql.connector.Error as error:
         app.logger.exception("Unable to load the Admin report inbox.")
-        flash("Unable to load reports. Please try again.", "error")
+        if error.errno == 1146:
+            flash(
+                "The report inbox table is missing. Run "
+                "migrations/20261228_user_reports.sql.",
+                "error"
+            )
+        elif error.errno == 1054:
+            flash(
+                "A required lecturer faculty column is missing. Run "
+                "migrations/20261228_optional_lecturer_faculty.sql.",
+                "error"
+            )
+        else:
+            flash("Unable to load reports. Please try again.", "error")
         return redirect(url_for("admin_dashboard"))
 
     finally:

@@ -17,7 +17,7 @@ This system provides a centralized platform for managing internship-related info
 
 It provides different functions based on user roles:
 
-- **Administrator:** Manages user accounts, faculties, lecturer assignments, internship opportunities, documents, and private reports.
+- **Administrator:** Manages user accounts, lecturer assignments, internship opportunities, documents, and private reports.
 - **Lecturer:** Monitors assigned students, reviews their weekly training records, and can submit private reports to Admin.
 - **Student:** Views internship information, accesses shared documents, submits internship progress records, and can report concerns privately.
 
@@ -33,7 +33,7 @@ It provides different functions based on user roles:
 - Forced password change for accounts using temporary passwords.
 
 ### 2. Lecturer Assignment Management
-- Maintain the faculty list and assign lecturers by faculty and programme level.
+- Assign lecturers using faculty values from student accounts and programme level.
 - Optionally record a lecturer's faculty without restricting their assignments.
 - Allow lecturers to view their assigned students.
 
@@ -109,7 +109,6 @@ Main database tables include:
 - `students`
 - `lecturers`
 - `lecturer_assignments`
-- `faculties`
 - `internship_opportunities`
 - `internship_documents`
 - `internship_records`
@@ -122,13 +121,17 @@ Main database tables include:
 Before deploying these changes, run the following scripts against the
 MySQL/TiDB database configured for the application:
 
-1. [`migrations/20261228_faculties_and_supporting_documents.sql`](./migrations/20261228_faculties_and_supporting_documents.sql)
-   creates the new tables and seeds the faculty list from existing student and
-   lecturer assignment records. It is safe to re-run.
+1. [`migrations/20261228_supporting_documents.sql`](./migrations/20261228_supporting_documents.sql)
+   creates the student supporting documents table. It is safe to re-run.
 2. [`migrations/20261228_optional_lecturer_faculty.sql`](./migrations/20261228_optional_lecturer_faculty.sql)
    adds an optional faculty field to lecturer records. Run this script once.
 3. [`migrations/20261228_user_reports.sql`](./migrations/20261228_user_reports.sql)
    creates the private report inbox for students, lecturers, and Admin.
+
+Run all three scripts against the same TiDB database used by the deployed
+application. Faculty choices for lecturer assignments come from the faculty
+values currently recorded on student accounts; there is no separate faculty
+management table or page.
 
 ## Repository Structure
 

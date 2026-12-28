@@ -37,6 +37,36 @@ class UserReportTests(unittest.TestCase):
         )
         connection.commit.assert_called_once()
 
+    def test_missing_report_table_shows_migration_guidance(self):
+        client = app.app.test_client()
+        with client.session_transaction() as session:
+            session["user_id"] = 42
+            session["role"] = "Student"
+
+        connection = Mock()
+        cursor = connection.cursor.return_value
+        cursor.execute.side_effect = app.mysql.connector.Error(
+            errno=1146,
+            msg="Table does not exist"
+        )
+
+        with patch("app.get_db_connection", return_value=connection):
+            response = client.post(
+                "/reports/new",
+                data={
+                    "category": "Safety or wellbeing",
+                    "subject": "Concern",
+                    "description": "Please review this situation."
+                }
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            b"migrations/20261228_user_reports.sql",
+            response.data
+        )
+        connection.rollback.assert_called_once()
+
     def test_non_admin_cannot_open_report_inbox(self):
         client = app.app.test_client()
         with client.session_transaction() as session:
