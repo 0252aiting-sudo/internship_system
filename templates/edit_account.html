@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Account</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
 </head>
 <body class="admin-page-body">
 <main class="admin-internship-page">
@@ -30,7 +30,7 @@
 
     <section class="internship-section">
         <div class="dashboard-card">
-            <form method="POST">
+            <form method="POST" class="edit-account-form">
                 <p><strong>Role:</strong> {{ account.role }}</p>
 
                 <label for="email">Email</label>
@@ -38,7 +38,7 @@
                        value="{{ account.email }}" required>
 
                 <h3>Reset Password</h3>
-                <p>
+                <p class="password-reset-note">
                     Leave these fields blank to keep the current password.
                     A reset password is emailed to the account email and must
                     be changed at the next login.

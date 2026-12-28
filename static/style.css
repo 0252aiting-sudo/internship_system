@@ -1715,3 +1715,15 @@ td form {
         column-gap: 0;
     }
 }
+
+.edit-account-form h3 {
+    margin: 4px 0 6px;
+}
+
+.edit-account-form .password-reset-note {
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+    color: var(--muted);
+    line-height: 1.45;
+}
