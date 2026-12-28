@@ -95,7 +95,8 @@
 
                     <div class="offer-file-actions">
                         <a href="{{ url_for('download_offer_letter') }}"
-                        class="dashboard-action">Download</a>
+                           class="dashboard-action"
+                           data-download-reload>Download</a>
 
                         <button type="submit"
                                 class="logout-button"
@@ -121,5 +122,6 @@
 
 </main>
 
+<script src="{{ url_for('static', filename='download-reload.js') }}?v=1" defer></script>
 </body>
 </html>

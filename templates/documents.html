@@ -85,7 +85,8 @@
                 <a href="{{ url_for(
                     'download_internship_document',
                     document_id=document.document_id
-                ) }}">
+                ) }}"
+                   data-download-reload>
                     Download
                 </a>
 
@@ -122,5 +123,7 @@
         }
     </script>
 </main>
+
+<script src="{{ url_for('static', filename='download-reload.js') }}?v=1" defer></script>
 </body>
 </html>

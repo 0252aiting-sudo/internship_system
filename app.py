@@ -38,6 +38,9 @@ def log_request_time(response):
             response.status_code
         )
 
+    if response.mimetype == "text/html":
+        response.headers["Cache-Control"] = "no-store"
+
     return response
 
 app.secret_key = os.getenv("SECRET_KEY")

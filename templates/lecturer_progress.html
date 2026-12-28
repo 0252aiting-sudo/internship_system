@@ -145,7 +145,8 @@
                                         'lecturer_download_offer_letter',
                                         student_id=student.student_id
                                     ) }}"
-                                    class="lecturer-download-button">
+                                    class="lecturer-download-button"
+                                    data-download-reload>
                                         Download Offer Letter
                                     </a>
                                 {% else %}
@@ -204,7 +205,8 @@
                                                         'lecturer_download_report',
                                                         report_id=week.report_id
                                                     ) }}"
-                                                    class="lecturer-download-button">
+                                                    class="lecturer-download-button"
+                                                    data-download-reload>
                                                         Download
                                                     </a>
                                                 {% else %}
@@ -240,5 +242,6 @@
 
 </main>
 
+<script src="{{ url_for('static', filename='download-reload.js') }}?v=1" defer></script>
 </body>
 </html>

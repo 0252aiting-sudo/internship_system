@@ -97,7 +97,8 @@
                         <a href="{{ url_for(
                             'download_weekly_report',
                             report_id=uploaded.report_id
-                        ) }}">
+                        ) }}"
+                           data-download-reload>
                             Download Report
                         </a>
 
@@ -130,5 +131,6 @@
 
 </main>
 
+<script src="{{ url_for('static', filename='download-reload.js') }}?v=1" defer></script>
 </body>
 </html>

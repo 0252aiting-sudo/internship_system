@@ -40,7 +40,8 @@
         </p>
 
         <a href="{{ url_for('download_student_csv_template') }}"
-           class="dashboard-action">
+           class="dashboard-action"
+           data-download-reload>
             Download CSV Template
         </a>
 
@@ -155,5 +156,6 @@
 
 </main>
 
+<script src="{{ url_for('static', filename='download-reload.js') }}?v=1" defer></script>
 </body>
 </html>
