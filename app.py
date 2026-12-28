@@ -2227,6 +2227,7 @@ def manage_accounts():
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
 
+        sql_start = time.perf_counter()
         cursor.execute(
             """
             SELECT
@@ -2276,6 +2277,12 @@ def manage_accounts():
         )
 
         accounts = cursor.fetchall()
+        sql_elapsed = time.perf_counter() - sql_start
+
+        app.logger.warning(
+            "ADMIN ACCOUNTS SQL TIME: %.3f seconds",
+            sql_elapsed
+        )
 
         return render_template(
             "manage_accounts.html",
