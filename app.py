@@ -9,13 +9,37 @@ import time
 
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
-from flask import Flask, render_template, request, redirect, url_for, session, flash, send_file, Response
+from flask import Flask, render_template, request, redirect, url_for, session, flash, send_file, Response, g
 from werkzeug.utils import secure_filename
 from datetime import date
+from mysql.connector.pooling import MySQLConnectionPool
+from threading import Lock
 
 load_dotenv()
 
 app = Flask(__name__)
+@app.before_request
+def start_request_timer():
+    g.request_start_time = time.perf_counter()
+
+
+@app.after_request
+def log_request_time(response):
+    start_time = getattr(g, "request_start_time", None)
+
+    if start_time is not None:
+        elapsed = time.perf_counter() - start_time
+
+        app.logger.warning(
+            "REQUEST TIME: %s %s - %.3f seconds - Status: %s",
+            request.method,
+            request.path,
+            elapsed,
+            response.status_code
+        )
+
+    return response
+
 app.secret_key = os.getenv("SECRET_KEY")
 
 if not app.secret_key:
@@ -58,25 +82,44 @@ CA_PATH = os.path.join(
     "isrgrootx1.pem"
 )
 
+_db_pool = None
+_db_pool_lock = Lock()
 
 def get_db_connection():
-    start_time = time.perf_counter()
+    global _db_pool
 
-    connection = mysql.connector.connect(
-        host=os.getenv("DB_HOST"),
-        port=4000,
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-        database=os.getenv("DB_NAME"),
-        ssl_ca=CA_PATH,
-        ssl_verify_cert=True,
-        ssl_verify_identity=True
-    )
+    if _db_pool is None:
+        with _db_pool_lock:
+            if _db_pool is None:
+                start = time.perf_counter()
 
-    elapsed = time.perf_counter() - start_time
+                _db_pool = MySQLConnectionPool(
+                    pool_name="internship_demo_pool",
+                    pool_size=2,
+                    pool_reset_session=False,
+                    host=os.getenv("DB_HOST"),
+                    port=4000,
+                    user=os.getenv("DB_USER"),
+                    password=os.getenv("DB_PASSWORD"),
+                    database=os.getenv("DB_NAME"),
+                    ssl_ca=CA_PATH,
+                    ssl_verify_cert=True,
+                    ssl_verify_identity=True
+                )
+
+                elapsed = time.perf_counter() - start
+
+                app.logger.warning(
+                    "DATABASE POOL INITIALIZATION TIME: %.3f seconds",
+                    elapsed
+                )
+
+    start = time.perf_counter()
+    connection = _db_pool.get_connection()
+    elapsed = time.perf_counter() - start
 
     app.logger.warning(
-        "DATABASE CONNECTION TIME: %.3f seconds",
+        "DATABASE CONNECTION CHECKOUT TIME: %.3f seconds",
         elapsed
     )
 
@@ -966,11 +1009,13 @@ def delete_weekly_report(report_id):
     return redirect(url_for("manage_weekly_records"))
 
 
-# Delete Internship Document
-@app.route("/admin/documents/<int:document_id>/delete", methods=["POST"])
-def delete_internship_document(document_id):
+@app.route(
+    "/student/weekly-records/delete/<int:report_id>",
+    methods=["POST"]
+)
+def delete_weekly_report(report_id):
 
-    if session.get("role") != "Admin":
+    if session.get("role") != "Student":
         return redirect(url_for("home"))
 
     connection = None
@@ -980,38 +1025,82 @@ def delete_internship_document(document_id):
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
 
+        # Check report ownership
         cursor.execute(
             """
-            SELECT file_path
-            FROM internship_documents
-            WHERE document_id = %s
+            SELECT
+                wtr.report_id,
+                wtr.internship_id,
+                wtr.week_number,
+                wtr.file_path,
+                s.user_id
+            FROM weekly_training_records wtr
+            JOIN internship_records ir
+                ON wtr.internship_id = ir.internship_id
+            JOIN students s
+                ON ir.student_id = s.student_id
+            WHERE wtr.report_id = %s
+            AND s.user_id = %s
             """,
-            (document_id,)
+            (report_id, session.get("user_id"))
         )
 
-        document = cursor.fetchone()
+        app.logger.warning(
+            "DELETE REPORT CHECK | report_id=%s | user_id=%s",
+            report_id,
+            session.get("user_id")
+        )
 
-        if not document:
-            flash("Document not found.", "error")
+        report = cursor.fetchone()
 
-        else:
-            cursor.execute(
-                """
-                DELETE FROM internship_documents
-                WHERE document_id = %s
-                """,
-                (document_id,)
+        app.logger.warning(
+            "DELETE REPORT RESULT | report=%s",
+            report
+        )
+
+        if not report:
+            flash("Weekly report not found.", "error")
+            return redirect(url_for("manage_weekly_records"))
+
+        # Delete report from database
+        cursor.execute(
+            """
+            DELETE FROM weekly_training_records
+            WHERE report_id = %s
+            AND internship_id = %s
+            """,
+            (
+                report_id,
+                report["internship_id"]
             )
+        )
 
-            connection.commit()
+        connection.commit()
 
-            flash("Document deleted successfully.", "success")
+        app.logger.warning(
+            "DELETE REPORT SUCCESS | report_id=%s | rows_deleted=%s",
+            report_id,
+            cursor.rowcount
+        )
+
+        flash(
+            "Weekly report deleted successfully.",
+            "success"
+        )
 
     except mysql.connector.Error as error:
+
         if connection:
             connection.rollback()
 
-        flash(f"Unable to delete document: {error}", "error")
+        app.logger.exception(
+            "DELETE WEEKLY REPORT DATABASE ERROR"
+        )
+
+        flash(
+            f"Database error: {error}",
+            "error"
+        )
 
     finally:
         if cursor:
@@ -1020,7 +1109,7 @@ def delete_internship_document(document_id):
         if connection:
             connection.close()
 
-    return redirect(url_for("manage_opportunities"))
+    return redirect(url_for("manage_weekly_records"))
 
 
 # Lecturer Dashboard
@@ -1671,11 +1760,17 @@ def student_dashboard():
     connection = None
     cursor = None
 
-    try:
-        connection = get_db_connection()
-        cursor = connection.cursor(dictionary=True)
+    route_start = time.perf_counter()
 
-        # LEFT JOIN: students without internship info still get a row
+    try:
+        # Database connection
+        connection = get_db_connection()
+
+        cursor_start = time.perf_counter()
+        cursor = connection.cursor(dictionary=True)
+        cursor_elapsed = time.perf_counter() - cursor_start
+
+        # SQL query
         query_start = time.perf_counter()
 
         cursor.execute(
@@ -1700,30 +1795,72 @@ def student_dashboard():
 
         query_elapsed = time.perf_counter() - query_start
 
-        app.logger.warning(
-            "STUDENT DASHBOARD SQL TIME: %.3f seconds",
-            query_elapsed
-        )
+        # Python processing
+        processing_start = time.perf_counter()
+
         internship = rows[0] if rows else None
 
-        return render_template(
+        report_count = (
+            internship["report_count"] if internship else 0
+        )
+
+        today = date.today().isoformat()
+
+        processing_elapsed = time.perf_counter() - processing_start
+
+        # Template rendering
+        render_start = time.perf_counter()
+
+        response = render_template(
             "student_dashboard.html",
             internship=internship,
-            report_count=internship["report_count"] if internship else 0,
-            today=date.today().isoformat()
+            report_count=report_count,
+            today=today
         )
+
+        render_elapsed = time.perf_counter() - render_start
+
+        app.logger.warning(
+            "STUDENT DASHBOARD TIMING | "
+            "Cursor: %.3f s | "
+            "SQL: %.3f s | "
+            "Python: %.3f s | "
+            "Template: %.3f s | "
+            "Total: %.3f s",
+            cursor_elapsed,
+            query_elapsed,
+            processing_elapsed,
+            render_elapsed,
+            time.perf_counter() - route_start
+        )
+
+        return response
 
     except mysql.connector.Error as error:
         app.logger.error("Unable to load progress: %s", error)
-        # Dashboard still opens; the tracker is hidden
+
         return render_template("student_dashboard.html")
 
     finally:
         if cursor:
+            cursor_start = time.perf_counter()
             cursor.close()
+            cursor_elapsed = time.perf_counter() - cursor_start
+
+            app.logger.warning(
+                "CURSOR CLOSE TIME: %.3f seconds",
+                cursor_elapsed
+            )
 
         if connection:
+            connection_start = time.perf_counter()
             connection.close()
+            connection_elapsed = time.perf_counter() - connection_start
+
+            app.logger.warning(
+                "CONNECTION CLOSE TIME: %.3f seconds",
+                connection_elapsed
+            )
 
 
 # View Internship Opportunities and Documents - Student
