@@ -2224,10 +2224,14 @@ def manage_accounts():
     cursor = None
 
     try:
+        # Measure database connection time
         connection = get_db_connection()
+
         cursor = connection.cursor(dictionary=True)
 
+        # Measure SQL execution and fetch time
         sql_start = time.perf_counter()
+
         cursor.execute(
             """
             SELECT
@@ -2277,6 +2281,7 @@ def manage_accounts():
         )
 
         accounts = cursor.fetchall()
+
         sql_elapsed = time.perf_counter() - sql_start
 
         app.logger.warning(
@@ -2284,11 +2289,23 @@ def manage_accounts():
             sql_elapsed
         )
 
-        return render_template(
+        # Measure template rendering time
+        render_start = time.perf_counter()
+
+        response = render_template(
             "manage_accounts.html",
             accounts=accounts,
             current_user_id=session.get("user_id")
         )
+
+        render_elapsed = time.perf_counter() - render_start
+
+        app.logger.warning(
+            "ADMIN ACCOUNTS TEMPLATE RENDER TIME: %.3f seconds",
+            render_elapsed
+        )
+
+        return response
 
     except mysql.connector.Error as error:
         flash(f"Unable to load accounts: {error}", "error")
