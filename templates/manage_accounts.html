@@ -101,7 +101,7 @@
         type="text"
         id="accountSearch"
         class="account-search"
-        placeholder="Search accounts..."
+        placeholder="Search by name, email, student number, or faculty..."
     >
 
 
@@ -140,6 +140,7 @@
                         <th>Name</th>
                         <th>Email</th>
                         <th>Role</th>
+                        <th>Faculty</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -161,6 +162,7 @@
 
                         <td>{{ account.email }}</td>
                         <td>{{ account.role }}</td>
+                        <td>{{ account.faculty if account.role == "Student" and account.faculty else "-" }}</td>
 
                         <td>
                             <a href="{{ url_for('edit_account', user_id=account.user_id) }}"
@@ -183,7 +185,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="5">No accounts found.</td>
+                        <td colspan="6">No accounts found.</td>
                     </tr>
                     {% endfor %}
                 </tbody>

@@ -525,6 +525,40 @@ button:hover {
     margin: 0;
 }
 
+.opportunity-edit-button,
+.document-download-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    padding: 9px 16px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.opportunity-edit-button {
+    background: var(--accent);
+    color: #fff;
+}
+
+.opportunity-edit-button:hover {
+    background: var(--accent-d);
+    color: #fff;
+}
+
+.document-download-button {
+    background: #e3f2f0;
+    color: var(--accent-d);
+}
+
+.document-download-button:hover {
+    background: var(--accent);
+    color: #fff;
+}
+
 .opportunity-details {
     margin-top: 18px;
     padding-top: 12px;
@@ -1726,4 +1760,44 @@ td form {
     border: 0;
     color: var(--muted);
     line-height: 1.45;
+}
+
+.profile-settings-section > p {
+    max-width: 620px;
+    color: var(--muted);
+}
+
+.profile-email-form {
+    max-width: 620px;
+    margin: 22px 0 24px;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #f8fbfb;
+}
+
+.profile-email-form label {
+    margin: 0 0 6px;
+}
+
+.profile-email-form button {
+    width: auto;
+    min-width: 150px;
+    margin-top: 2px;
+    padding: 12px 22px;
+}
+
+.profile-password-action {
+    width: auto;
+    margin-top: 0;
+}
+
+@media (max-width: 600px) {
+    .profile-email-form {
+        padding: 18px;
+    }
+
+    .profile-email-form button {
+        width: 100%;
+    }
 }

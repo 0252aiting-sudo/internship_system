@@ -8,7 +8,7 @@
     <title>Manage Internship</title>
 
     <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}?v=2">
+          href="{{ url_for('static', filename='style.css') }}?v=3">
 </head>
 
 <body class="admin-page-body">
@@ -91,7 +91,8 @@
                         <a href="{{ url_for(
                             'edit_opportunity',
                             opportunity_id=item.opportunity_id
-                        ) }}">
+                        ) }}"
+                           class="opportunity-edit-button">
                             Edit
                         </a>
 
@@ -141,6 +142,7 @@
                                                 'download_internship_document',
                                                 document_id=document.document_id
                                             ) }}"
+                                               class="document-download-button"
                                                data-download-reload>
                                                 Download
                                             </a>
@@ -281,6 +283,7 @@
                             'download_internship_document',
                             document_id=document.document_id
                         ) }}"
+                           class="document-download-button"
                            data-download-reload>
                             Download
                         </a>

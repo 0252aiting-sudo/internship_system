@@ -7,7 +7,7 @@
     <title>My Profile</title>
 
     <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}?v=2">
+          href="{{ url_for('static', filename='style.css') }}?v=3">
 </head>
 
 <body class="admin-page-body">
@@ -65,7 +65,7 @@
     </section>
 
     <!-- Account Settings -->
-    <section class="internship-section">
+    <section class="internship-section profile-settings-section">
 
         <h2>Account Settings</h2>
 
@@ -96,7 +96,7 @@
         <p>To change your password, use this option:</p>
 
         <a href="{{ url_for('change_password') }}"
-           class="dashboard-action">
+           class="dashboard-action profile-password-action">
             Change Password
         </a>
 
