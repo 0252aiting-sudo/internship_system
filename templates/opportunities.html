@@ -17,7 +17,7 @@
 
     <!-- Page Header -->
     <a href="{{ url_for('admin_dashboard') }}"
-    class="page-back-button">
+       class="page-back-button">
         &larr; Back to Dashboard
     </a>
 
@@ -136,6 +136,7 @@
 
                                         <div class="document-actions">
 
+                                            <!-- Download Document -->
                                             <a href="{{ url_for(
                                                 'download_internship_document',
                                                 document_id=document.document_id
@@ -144,11 +145,9 @@
                                                 Download
                                             </a>
 
+                                            <!-- Delete Document -->
                                             <form method="POST"
-                                                  action="{{ url_for(
-                                                    'delete_internship_document',
-                                                    document_id=document.document_id
-                                                  ) }}"
+                                                  action="/admin/documents/{{ document.document_id }}/delete"
                                                   onsubmit="return confirm('Delete this document?');">
 
                                                 <button type="submit">
@@ -208,8 +207,8 @@
                     <!-- Delete Opportunity -->
                     <form method="POST"
                           action="{{ url_for(
-                            'delete_opportunity',
-                            opportunity_id=item.opportunity_id
+                              'delete_opportunity',
+                              opportunity_id=item.opportunity_id
                           ) }}"
                           onsubmit="return confirm('Are you sure you want to delete this opportunity?');">
 
@@ -277,6 +276,7 @@
 
                     <div class="document-actions">
 
+                        <!-- Download General Document -->
                         <a href="{{ url_for(
                             'download_internship_document',
                             document_id=document.document_id
@@ -285,11 +285,9 @@
                             Download
                         </a>
 
+                        <!-- Delete General Document -->
                         <form method="POST"
-                              action="{{ url_for(
-                                'delete_internship_document',
-                                document_id=document.document_id
-                              ) }}"
+                              action="/admin/documents/{{ document.document_id }}/delete"
                               onsubmit="return confirm('Delete this document?');">
 
                             <button type="submit">Delete</button>
@@ -313,5 +311,6 @@
 </main>
 
 <script src="{{ url_for('static', filename='download-reload.js') }}?v=1" defer></script>
+
 </body>
 </html>
