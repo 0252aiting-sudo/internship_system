@@ -178,7 +178,8 @@ pip install -r requirements.txt
 
 Create a `.env` file in the project root directory.
 
-Add the following environment variables with your own database credentials:
+Add the following environment variables with your own database credentials and
+Gmail SMTP app-password settings:
 
 ```env
 SECRET_KEY=your_secret_key
@@ -187,9 +188,17 @@ DB_USER=your_database_username
 DB_PASSWORD=your_database_password
 DB_NAME=your_database_name
 DB_SSL_CA=your_CA_certificate_content
+MAIL_SERVER=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=your_gmail_address
+MAIL_PASSWORD=your_google_app_password
+MAIL_FROM=your_gmail_address
 ```
 
 A compatible MySQL or TiDB database with the required tables must be configured before running the application.
+For Gmail SMTP, enable 2-Step Verification and create an App Password. Paste
+the App Password without spaces. Do not use your normal Gmail password or
+commit mail credentials to Git.
 
 ### 5. Run the Application
 
@@ -221,12 +230,15 @@ Start Command:
 gunicorn app:app
 ```
 
-Database credentials and the Flask secret key are configured through environment variables in Render.
+Database credentials, Gmail SMTP settings, and the Flask secret key are
+configured through environment variables in Render.
 
 ## Security Notes
 
 - Database credentials and the Flask `SECRET_KEY` are stored as environment variables.
 - Passwords are stored using password hashing.
+- New and reset passwords are temporary, emailed to the account address, and
+  must be changed at the next login.
 - The `.env` file is excluded from Git tracking.
 - The `isrgrootx1.pem` file is a public CA root certificate used for TLS certificate verification. It is not a private key.
 - Do not publish real user passwords or private credentials.

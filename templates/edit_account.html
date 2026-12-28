@@ -37,6 +37,22 @@
                 <input type="email" id="email" name="email"
                        value="{{ account.email }}" required>
 
+                <h3>Reset Password</h3>
+                <p>
+                    Leave these fields blank to keep the current password.
+                    A reset password is emailed to the account email and must
+                    be changed at the next login.
+                </p>
+
+                <label for="new_password">New Temporary Password</label>
+                <input type="password" id="new_password" name="new_password"
+                       minlength="12" autocomplete="new-password">
+
+                <label for="confirm_new_password">Confirm Temporary Password</label>
+                <input type="password" id="confirm_new_password"
+                       name="confirm_new_password"
+                       minlength="12" autocomplete="new-password">
+
                 {% if account.role == "Student" %}
                     <label for="student_number">Student Number</label>
                     <input type="text" id="student_number" name="student_number"
@@ -59,7 +75,7 @@
                     <input type="text" id="lecturer_name" name="lecturer_name"
                            value="{{ account.lecturer_name }}" required>
                 {% else %}
-                    <p>Admin accounts can only update their email address here.</p>
+                    <p>Admin account details are limited to email and password.</p>
                 {% endif %}
 
                 <button type="submit" class="dashboard-action">Save Changes</button>

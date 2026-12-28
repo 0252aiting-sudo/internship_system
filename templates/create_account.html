@@ -102,15 +102,20 @@
                 <p><strong>Email:</strong> {{ email }}</p>
                 <p><strong>Role:</strong> {{ account_role }}</p>
 
-                <p><strong>Temporary Password:</strong></p>
-
-                <p class="temporary-password">
-                    {{ temporary_password }}
-                </p>
-
-                <p>Please save this password and provide it to the user.</p>
-
-                <p>The user must change the password after the first login.</p>
+                {% if email_sent %}
+                    <p class="success">
+                        Temporary password sent to {{ email }}.
+                    </p>
+                    <p>The user must change the password after the first login.</p>
+                {% else %}
+                    <p class="error">
+                        Account created, but the password email could not be
+                        sent. Share this temporary password securely.
+                    </p>
+                    <p><strong>Temporary Password:</strong></p>
+                    <p class="temporary-password">{{ temporary_password }}</p>
+                    <p>The user must change the password after the first login.</p>
+                {% endif %}
 
             </div>
         {% endif %}

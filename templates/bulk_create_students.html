@@ -100,7 +100,8 @@
                         <th>Student Number</th>
                         <th>Student Name</th>
                         <th>Email</th>
-                        <th>Temporary Password</th>
+                        <th>Email Status</th>
+                        <th>Temporary Password (only if email failed)</th>
                     </tr>
                 </thead>
 
@@ -110,7 +111,14 @@
                         <td>{{ account.student_number }}</td>
                         <td>{{ account.student_name }}</td>
                         <td>{{ account.email }}</td>
-                        <td>{{ account.temporary_password }}</td>
+                        <td>
+                            {% if account.email_sent %}
+                                <span class="success">Sent</span>
+                            {% else %}
+                                <span class="error">Failed</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ account.temporary_password or '-' }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -118,7 +126,8 @@
         </div>
 
         <p>
-            Please save these temporary passwords.
+            Temporary passwords are emailed to the students. Any password
+            shown above could not be emailed and must be shared securely.
             Students must change their passwords after their first login.
         </p>
 
