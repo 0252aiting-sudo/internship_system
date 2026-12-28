@@ -74,6 +74,17 @@
                     <label for="lecturer_name">Lecturer Name</label>
                     <input type="text" id="lecturer_name" name="lecturer_name"
                            value="{{ account.lecturer_name }}" required>
+
+                    <label for="lecturer_faculty">Faculty (Optional)</label>
+                    <select id="lecturer_faculty" name="lecturer_faculty">
+                        <option value="">Not specified</option>
+                        {% for faculty in faculties %}
+                        <option value="{{ faculty.faculty_name }}"
+                            {% if account.lecturer_faculty == faculty.faculty_name %}selected{% endif %}>
+                            {{ faculty.faculty_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
                 {% else %}
                     <p>Admin account details are limited to email and password.</p>
                 {% endif %}

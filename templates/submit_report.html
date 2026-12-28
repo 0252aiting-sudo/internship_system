@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submit a Report</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=1">
+</head>
+<body class="admin-page-body">
+<main class="admin-internship-page">
+    <a href="{{ url_for(dashboard_endpoint) }}" class="page-back-button">
+        &larr; Back to Dashboard
+    </a>
+
+    <header class="internship-page-header">
+        <h1>Submit a Report</h1>
+        <p>Send a private concern or issue to the Admin team.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p class="{{ 'success-message' if category == 'success' else 'error-message' }}">
+                    {{ message }}
+                </p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <section class="internship-section">
+        <p class="report-privacy-note">
+            Your account identity and report are visible to Admin only. Other
+            students and lecturers cannot view your submission. Do not include
+            passwords or other login credentials.
+        </p>
+
+        {% if error %}
+            <p class="error-message">{{ error }}</p>
+        {% endif %}
+
+        <form method="POST" class="user-report-form">
+            <label for="category">Category</label>
+            <select id="category" name="category" required>
+                <option value="">Select a category</option>
+                {% for category in categories %}
+                <option value="{{ category }}"
+                    {% if form_data.get('category') == category %}selected{% endif %}>
+                    {{ category }}
+                </option>
+                {% endfor %}
+            </select>
+
+            <label for="subject">Subject</label>
+            <input id="subject" type="text" name="subject" maxlength="200"
+                   value="{{ form_data.get('subject', '') }}" required>
+
+            <label for="description">What would you like to report?</label>
+            <textarea id="description" name="description" rows="7"
+                      maxlength="5000" required>{{ form_data.get('description', '') }}</textarea>
+
+            <button type="submit" class="dashboard-action">
+                Submit to Admin
+            </button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

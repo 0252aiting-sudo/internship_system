@@ -73,6 +73,17 @@
                        placeholder="Enter lecturer name"
                        value="{{ form_data.get('lecturer_name', '') if form_data else '' }}">
 
+                <label for="lecturer_faculty">Faculty (Optional)</label>
+                <select id="lecturer_faculty" name="lecturer_faculty">
+                    <option value="">Not specified</option>
+                    {% for faculty in faculties %}
+                    <option value="{{ faculty.faculty_name }}"
+                        {% if form_data and form_data.get('lecturer_faculty') == faculty.faculty_name %}selected{% endif %}>
+                        {{ faculty.faculty_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+
             </div>
 
             <!-- Common Information -->

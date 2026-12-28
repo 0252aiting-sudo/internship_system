@@ -7,7 +7,7 @@
     <title>Manage Internship Information</title>
 
     <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}?v=2">
+          href="{{ url_for('static', filename='style.css') }}?v=4">
 </head>
 
 <body class="admin-page-body">
@@ -86,6 +86,19 @@
                 name="offer_letter"
                 accept=".pdf,.doc,.docx">
 
+            <label for="supporting-documents">
+                Additional Documents (PDF, DOC, DOCX)
+            </label>
+            <p class="form-hint">
+                Optional. Select one or more files to share with your assigned
+                lecturer. Combined upload must be under 10 MB.
+            </p>
+            <input id="supporting-documents"
+                   type="file"
+                   name="supporting_documents"
+                   accept=".pdf,.doc,.docx"
+                   multiple>
+
             {% if internship and internship.offer_letter_path %}
 
                 <div class="offer-file">
@@ -117,6 +130,37 @@
 
 
         </form>
+
+        <h3>Additional Documents</h3>
+        {% if supporting_documents %}
+            {% for document in supporting_documents %}
+                <div class="offer-file">
+                    <span class="offer-file-name">
+                        {{ document.original_filename }}
+                    </span>
+                    <div class="offer-file-actions">
+                        <a href="{{ url_for(
+                            'download_supporting_document',
+                            document_id=document.document_id
+                        ) }}"
+                           class="dashboard-action"
+                           data-download-reload>Download</a>
+                        <form method="POST"
+                              action="{{ url_for(
+                                  'delete_supporting_document',
+                                  document_id=document.document_id
+                              ) }}"
+                              onsubmit="return confirm('Delete this document?');">
+                            <button type="submit" class="logout-button">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <p>No additional documents uploaded yet.</p>
+        {% endif %}
 
     </section>
 

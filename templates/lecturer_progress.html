@@ -154,6 +154,25 @@
                                 {% endif %}
                             </div>
 
+                            <div class="lecturer-info-item">
+                                <span>Additional Documents</span>
+                                {% if student.supporting_documents %}
+                                    {% for document in student.supporting_documents %}
+                                        <strong>{{ document.original_filename }}</strong>
+                                        <a href="{{ url_for(
+                                            'lecturer_download_supporting_document',
+                                            document_id=document.document_id
+                                        ) }}"
+                                           class="lecturer-download-button"
+                                           data-download-reload>
+                                            Download Document
+                                        </a>
+                                    {% endfor %}
+                                {% else %}
+                                    <strong>No additional documents</strong>
+                                {% endif %}
+                            </div>
+
                         </div>
 
                     </section>

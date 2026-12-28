@@ -7,7 +7,7 @@
     <title>Weekly Training Records</title>
 
     <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}?v=2">
+          href="{{ url_for('static', filename='style.css') }}?v=4">
 </head>
 
 <body class="admin-page-body">
@@ -98,6 +98,7 @@
                             'download_weekly_report',
                             report_id=uploaded.report_id
                         ) }}"
+                           class="document-download-button"
                            data-download-reload>
                             Download Report
                         </a>

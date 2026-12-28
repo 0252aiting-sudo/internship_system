@@ -53,6 +53,7 @@
 
                 <p><strong>Lecturer ID:</strong> {{ profile.lecturer_id }}</p>
                 <p><strong>Name:</strong> {{ profile.lecturer_name }}</p>
+                <p><strong>Faculty:</strong> {{ profile.faculty or "-" }}</p>
 
             {% else %}
 
@@ -83,7 +84,7 @@
                    autocomplete="email"
                    required>
 
-            <label for="current_password">Current Password</label>
+            <label for="current_password">Current Password (for confirmation only)</label>
             <input type="password"
                    id="current_password"
                    name="current_password"

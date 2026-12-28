@@ -44,6 +44,20 @@
                 <p>Assign one lecturer to each faculty and programme level.</p>
                 <a href="{{ url_for('manage_lecturer_assignments') }}" class="dashboard-action">Manage Assignments</a>
             </div>
+
+            <div class="dashboard-card">
+                <span class="card-icon" aria-hidden="true">🏫</span>
+                <h3>Manage Faculties</h3>
+                <p>Add and maintain the faculty options used for lecturer assignments.</p>
+                <a href="{{ url_for('manage_faculties') }}" class="dashboard-action">Manage Faculties</a>
+            </div>
+
+            <div class="dashboard-card">
+                <span class="card-icon" aria-hidden="true">📨</span>
+                <h3>Report Inbox</h3>
+                <p>Review private reports from students and lecturers.</p>
+                <a href="{{ url_for('admin_reports') }}" class="dashboard-action">View Reports</a>
+            </div>
         </div>
     </main>
 </div>

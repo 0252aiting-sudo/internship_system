@@ -17,9 +17,9 @@ This system provides a centralized platform for managing internship-related info
 
 It provides different functions based on user roles:
 
-- **Administrator:** Manages user accounts, lecturer assignments, internship opportunities, and documents.
-- **Lecturer:** Monitors assigned students and reviews their weekly training records.
-- **Student:** Views internship information, accesses shared documents, and submits internship progress records.
+- **Administrator:** Manages user accounts, faculties, lecturer assignments, internship opportunities, documents, and private reports.
+- **Lecturer:** Monitors assigned students, reviews their weekly training records, and can submit private reports to Admin.
+- **Student:** Views internship information, accesses shared documents, submits internship progress records, and can report concerns privately.
 
 ## Main Features
 
@@ -33,8 +33,8 @@ It provides different functions based on user roles:
 - Forced password change for accounts using temporary passwords.
 
 ### 2. Lecturer Assignment Management
-- Assign students to lecturers.
-- Manage lecturer assignments.
+- Maintain the faculty list and assign lecturers by faculty and programme level.
+- Optionally record a lecturer's faculty without restricting their assignments.
 - Allow lecturers to view their assigned students.
 
 ### 3. Internship Opportunity Management
@@ -50,13 +50,19 @@ It provides different functions based on user roles:
 ### 5. Student Internship Information
 - Maintain internship information.
 - Upload and manage offer letters.
-- Allow lecturers to access student offer letters.
+- Upload additional supporting documents and share them with assigned lecturers.
+- Allow lecturers to access student internship documents.
 
 ### 6. Weekly Training Records
 - Allow students to submit weekly training records.
 - Upload weekly report documents.
 - Allow lecturers to monitor student progress.
 - Download submitted weekly reports.
+
+### 7. Private Report Channel
+- Allow students and lecturers to report concerns directly to administrators.
+- Restrict report identity and content to administrators.
+- Allow administrators to track reports as Open, In Progress, or Resolved.
 
 ## Technologies Used
 
@@ -103,10 +109,26 @@ Main database tables include:
 - `students`
 - `lecturers`
 - `lecturer_assignments`
+- `faculties`
 - `internship_opportunities`
 - `internship_documents`
 - `internship_records`
+- `student_supporting_documents`
 - `weekly_training_records`
+- `user_reports`
+
+### Database migrations
+
+Before deploying these changes, run the following scripts against the
+MySQL/TiDB database configured for the application:
+
+1. [`migrations/20261228_faculties_and_supporting_documents.sql`](./migrations/20261228_faculties_and_supporting_documents.sql)
+   creates the new tables and seeds the faculty list from existing student and
+   lecturer assignment records. It is safe to re-run.
+2. [`migrations/20261228_optional_lecturer_faculty.sql`](./migrations/20261228_optional_lecturer_faculty.sql)
+   adds an optional faculty field to lecturer records. Run this script once.
+3. [`migrations/20261228_user_reports.sql`](./migrations/20261228_user_reports.sql)
+   creates the private report inbox for students, lecturers, and Admin.
 
 ## Repository Structure
 

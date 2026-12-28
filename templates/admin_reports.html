@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report Inbox</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=1">
+</head>
+<body class="admin-page-body">
+<main class="admin-internship-page">
+    <a href="{{ url_for('admin_dashboard') }}" class="page-back-button">
+        &larr; Back to Dashboard
+    </a>
+
+    <header class="internship-page-header">
+        <h1>Report Inbox</h1>
+        <p>Private reports submitted by students and lecturers.</p>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p class="{{ 'success-message' if category == 'success' else 'error-message' }}">
+                    {{ message }}
+                </p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <section class="internship-section">
+        {% if reports %}
+            <label for="report-search">Search reports</label>
+            <input id="report-search" type="search"
+                   placeholder="Search by reporter, faculty, category or subject">
+
+            <div id="report-list">
+                {% for report in reports %}
+                <article class="admin-opportunity-card report-card"
+                         data-report-row>
+                    <div class="report-card-heading">
+                        <div>
+                            <h2>#{{ report.report_id }} - {{ report.subject }}</h2>
+                            <p>{{ report.category }} · {{ report.created_at }}</p>
+                        </div>
+                        <span class="report-status report-status-{{ report.status|lower|replace(' ', '-') }}">
+                            {{ report.status }}
+                        </span>
+                    </div>
+
+                    <div class="report-reporter">
+                        <strong>{{ report.reporter_name or report.reporter_email }}</strong>
+                        <span>{{ report.reporter_email }} · {{ report.reporter_role }}</span>
+                        {% if report.reporter_faculty %}
+                            <span>Faculty: {{ report.reporter_faculty }}</span>
+                        {% endif %}
+                    </div>
+
+                    <details class="report-details">
+                        <summary>View report details</summary>
+                        <p>{{ report.description }}</p>
+                    </details>
+
+                    <form method="POST"
+                          action="{{ url_for('update_report_status', report_id=report.report_id) }}"
+                          class="report-status-form">
+                        <label for="status-{{ report.report_id }}">Update status</label>
+                        <select id="status-{{ report.report_id }}" name="status">
+                            {% for status in statuses %}
+                            <option value="{{ status }}"
+                                {% if report.status == status %}selected{% endif %}>
+                                {{ status }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="dashboard-action">
+                            Save Status
+                        </button>
+                    </form>
+                </article>
+                {% endfor %}
+            </div>
+
+            <p id="no-report-results" class="report-empty-state" hidden>
+                No matching reports found.
+            </p>
+        {% else %}
+            <p>No reports have been submitted.</p>
+        {% endif %}
+    </section>
+</main>
+
+<script>
+    const reportSearch = document.getElementById("report-search");
+    const reportRows = document.querySelectorAll("[data-report-row]");
+    const noReportResults = document.getElementById("no-report-results");
+
+    if (reportSearch) {
+        reportSearch.addEventListener("input", function () {
+            const query = reportSearch.value.trim().toLowerCase();
+            let visibleCount = 0;
+
+            reportRows.forEach(row => {
+                const matches = row.textContent.toLowerCase().includes(query);
+                row.hidden = !matches;
+                if (matches) {
+                    visibleCount++;
+                }
+            });
+
+            noReportResults.hidden = visibleCount > 0;
+        });
+    }
+</script>
+</body>
+</html>

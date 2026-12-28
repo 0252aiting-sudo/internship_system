@@ -16,6 +16,9 @@
     <header class="internship-page-header">
         <h1>Manage Lecturer Assignments</h1>
         <p>Assign one lecturer to each faculty and programme level.</p>
+        <a href="{{ url_for('manage_faculties') }}" class="dashboard-action">
+            Manage Faculties
+        </a>
     </header>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -53,6 +56,7 @@
                     {% for lecturer in lecturers %}
                     <option value="{{ lecturer.lecturer_id }}">
                         {{ lecturer.lecturer_name }} ({{ lecturer.email }})
+                        {% if lecturer.faculty %} - {{ lecturer.faculty }}{% endif %}
                     </option>
                     {% endfor %}
                 </select>

@@ -540,8 +540,13 @@ button:hover {
 }
 
 .opportunity-edit-button {
-    background: var(--accent);
-    color: #fff;
+    min-height: 36px;
+    padding: 7px 14px;
+    margin: 0;
+    background: #e3f2f0;
+    border-color: #c3dfda;
+    color: var(--accent-d);
+    font-size: 14px;
 }
 
 .opportunity-edit-button:hover {
@@ -563,6 +568,12 @@ button:hover {
     margin-top: 18px;
     padding-top: 12px;
     border-top: 1px solid #eee;
+}
+
+.form-hint {
+    margin: -2px 0 10px;
+    color: var(--muted);
+    font-size: 14px;
 }
 
 .opportunity-information {
@@ -1706,22 +1717,29 @@ td form {
 }
 
 .admin-page-body .student-internship-form input[type="file"] {
-    padding: 10px;
-    border-style: dashed;
-    background: #f8fbfb;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(23, 42, 58, .04);
     cursor: pointer;
 }
 
-.admin-page-body .student-internship-form input[type="file"]::file-selector-button {
+input[type="file"]::file-selector-button {
     margin-right: 12px;
-    padding: 8px 12px;
+    padding: 10px 16px;
     border: 0;
-    border-radius: 6px;
-    background: #e3f2f0;
-    color: var(--ink);
-    font: inherit;
-    font-weight: 600;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font: 600 14px/1.3 "Segoe UI", system-ui, sans-serif;
     cursor: pointer;
+    transition: background-color .2s, transform .15s, box-shadow .2s;
+}
+
+input[type="file"]::file-selector-button:hover {
+    background: var(--accent-d);
+    box-shadow: 0 4px 10px rgba(15, 118, 110, .2);
 }
 
 .admin-page-body .student-internship-form > button[type="submit"]:last-of-type {
@@ -1792,12 +1810,178 @@ td form {
     margin-top: 0;
 }
 
+.faculty-form-row,
+.faculty-rename-form {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.faculty-form-row input,
+.faculty-rename-form input {
+    min-width: 180px;
+    margin: 0;
+}
+
+.faculty-form-row button,
+.faculty-rename-form button,
+.faculty-remove-form button {
+    width: auto;
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.report-privacy-note {
+    max-width: 760px;
+    margin: 0 0 22px;
+    padding: 14px 16px;
+    border: 1px solid #cfe3df;
+    border-radius: 10px;
+    background: #f0f8f6;
+    color: var(--accent-d);
+}
+
+.user-report-form {
+    max-width: 720px;
+}
+
+.user-report-form textarea {
+    min-height: 160px;
+    resize: vertical;
+}
+
+.user-report-form button {
+    width: auto;
+    margin-top: 4px;
+}
+
+.report-card {
+    padding: 18px;
+}
+
+.report-card-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.report-card-heading h2 {
+    margin: 0 0 6px;
+    font-size: 19px;
+    text-align: left;
+}
+
+.report-card-heading p,
+.report-reporter span {
+    color: var(--muted);
+}
+
+.report-card-heading p {
+    margin: 0;
+}
+
+.report-status {
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #fff4d6;
+    color: #745600;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.report-status-in-progress {
+    background: #e8f1ff;
+    color: #2454a6;
+}
+
+.report-status-resolved {
+    background: #e5f4ea;
+    color: #237044;
+}
+
+.report-reporter {
+    display: grid;
+    gap: 3px;
+    margin: 14px 0;
+}
+
+.report-details {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+}
+
+.report-details summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.report-details p {
+    margin: 12px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.report-status-form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.report-status-form label {
+    margin: 0;
+}
+
+.report-status-form select,
+.report-status-form button {
+    width: auto;
+    margin: 0;
+}
+
+.report-empty-state {
+    margin-top: 16px;
+    color: var(--muted);
+}
+
 @media (max-width: 600px) {
     .profile-email-form {
         padding: 18px;
     }
 
     .profile-email-form button {
+        width: 100%;
+    }
+
+    .faculty-form-row,
+    .faculty-rename-form {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .faculty-form-row button,
+    .faculty-rename-form button {
+        width: 100%;
+    }
+
+    .report-card-heading {
+        flex-direction: column;
+    }
+
+    .report-status-form {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .report-status-form select,
+    .report-status-form button {
+        width: 100%;
+    }
+
+    .user-report-form button {
         width: 100%;
     }
 }

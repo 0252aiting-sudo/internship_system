@@ -162,7 +162,15 @@
 
                         <td>{{ account.email }}</td>
                         <td>{{ account.role }}</td>
-                        <td>{{ account.faculty if account.role == "Student" and account.faculty else "-" }}</td>
+                        <td>
+                            {% if account.role == "Student" %}
+                                {{ account.faculty or "-" }}
+                            {% elif account.role == "Lecturer" %}
+                                {{ account.lecturer_faculty or "-" }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
 
                         <td>
                             <a href="{{ url_for('edit_account', user_id=account.user_id) }}"
@@ -395,6 +403,7 @@
                         <th>User ID</th>
                         <th>Lecturer Name</th>
                         <th>Email</th>
+                        <th>Faculty</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -405,6 +414,7 @@
                         <td>{{ account.user_id }}</td>
                         <td>{{ account.lecturer_name }}</td>
                         <td>{{ account.email }}</td>
+                        <td>{{ account.lecturer_faculty or "-" }}</td>
 
                         <td>
                             <a href="{{ url_for('edit_account', user_id=account.user_id) }}"
@@ -427,7 +437,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="4">No lecturer accounts found.</td>
+                        <td colspan="5">No lecturer accounts found.</td>
                     </tr>
                     {% endfor %}
                 </tbody>

@@ -57,6 +57,16 @@ ALLOWED_EXTENSIONS = {"pdf", "docx", "pptx"}
 
 ALLOWED_OFFER_LETTER_EXTENSIONS = {"pdf", "doc", "docx"}
 
+REPORT_CATEGORIES = (
+    "Internship issue",
+    "Academic or supervision concern",
+    "Safety or wellbeing",
+    "System or account issue",
+    "Other"
+)
+
+REPORT_STATUSES = ("Open", "In Progress", "Resolved")
+
 
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 
@@ -80,6 +90,17 @@ def allowed_offer_letter_file(filename):
         "." in filename
         and filename.rsplit(".", 1)[1].lower()
         in ALLOWED_OFFER_LETTER_EXTENSIONS
+    )
+
+
+def ensure_faculty_exists(cursor, faculty_name):
+    cursor.execute(
+        """
+        INSERT INTO faculties (faculty_name)
+        VALUES (%s)
+        ON DUPLICATE KEY UPDATE faculty_name = VALUES(faculty_name)
+        """,
+        (faculty_name,)
     )
 
 
@@ -135,6 +156,23 @@ def get_db_connection():
     )
 
     return connection
+
+
+def fetch_faculty_options():
+    connection = get_db_connection()
+    cursor = None
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT faculty_id, faculty_name FROM faculties ORDER BY faculty_name"
+        )
+        return cursor.fetchall()
+    finally:
+        if cursor:
+            cursor.close()
+
+        connection.close()
 
 
 def connect_email_service():
@@ -1286,6 +1324,27 @@ def lecturer_progress():
                     "upload_date": row["upload_date"]
                 }
 
+        for student in student_data.values():
+            student["supporting_documents"] = []
+
+        student_ids = list(student_data)
+        if student_ids:
+            placeholders = ", ".join(["%s"] * len(student_ids))
+            cursor.execute(
+                f"""
+                SELECT student_id, document_id, original_filename
+                FROM student_supporting_documents
+                WHERE student_id IN ({placeholders})
+                ORDER BY uploaded_at DESC, document_id DESC
+                """,
+                tuple(student_ids)
+            )
+
+            for document in cursor.fetchall():
+                student_data[document["student_id"]][
+                    "supporting_documents"
+                ].append(document)
+
         # Generate Week 1 to Week 12 status
         students = []
 
@@ -1471,6 +1530,66 @@ def lecturer_download_offer_letter(student_id):
             connection.close()
 
 
+@app.route(
+    "/lecturer/supporting-documents/<int:document_id>/download"
+)
+def lecturer_download_supporting_document(document_id):
+
+    if session.get("role") != "Lecturer":
+        return redirect(url_for("home"))
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT d.original_filename, d.file_data
+            FROM student_supporting_documents d
+            JOIN students s ON s.student_id = d.student_id
+            JOIN lecturers l ON l.user_id = %s
+            JOIN lecturer_assignments la
+                ON la.lecturer_id = l.lecturer_id
+                AND la.faculty = s.faculty
+                AND la.programme_level =
+                    CASE
+                        WHEN s.programme LIKE '%Diploma%' THEN 'Diploma'
+                        WHEN s.programme LIKE '%Degree%' THEN 'Degree'
+                    END
+            WHERE d.document_id = %s
+            """,
+            (session.get("user_id"), document_id)
+        )
+        document = cursor.fetchone()
+
+        if not document:
+            flash(
+                "Supporting document not found or you do not have permission.",
+                "error"
+            )
+            return redirect(url_for("lecturer_progress"))
+
+        return send_file(
+            BytesIO(document["file_data"]),
+            as_attachment=True,
+            download_name=document["original_filename"]
+        )
+
+    except (mysql.connector.Error, OSError):
+        app.logger.exception("Unable to download lecturer supporting document.")
+        flash("Unable to download the supporting document.", "error")
+        return redirect(url_for("lecturer_progress"))
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
 # Manage Internship Information - Student
 @app.route("/student/internship-information", methods=["GET", "POST"])
 def manage_student_internship():
@@ -1510,6 +1629,14 @@ def manage_student_internship():
             start_date = request.form.get("start_date")
             end_date = request.form.get("end_date")
             offer_letter = request.files.get("offer_letter")
+            supporting_files = [
+                uploaded_file
+                for uploaded_file in request.files.getlist(
+                    "supporting_documents"
+                )
+                if uploaded_file and uploaded_file.filename
+                and uploaded_file.filename.strip()
+            ]
 
             if not all([
                 company_name,
@@ -1530,7 +1657,41 @@ def manage_student_internship():
             ):
                 flash("Only PDF, DOC and DOCX files are allowed.", "error")
 
+            elif any(
+                not allowed_offer_letter_file(
+                    os.path.basename(
+                        uploaded_file.filename.replace("\\", "/")
+                    )
+                )
+                for uploaded_file in supporting_files
+            ):
+                flash(
+                    "Supporting documents must be PDF, DOC or DOCX files.",
+                    "error"
+                )
+
             else:
+                prepared_supporting_documents = []
+                for uploaded_file in supporting_files:
+                    original_filename = os.path.basename(
+                        uploaded_file.filename.replace("\\", "/")
+                    )
+
+                    if (
+                        not secure_filename(original_filename)
+                        or len(original_filename) > 255
+                    ):
+                        flash("A supporting document has an invalid filename.", "error")
+                        return redirect(url_for("manage_student_internship"))
+
+                    file_data = uploaded_file.read()
+                    if not file_data:
+                        flash("Supporting documents cannot be empty.", "error")
+                        return redirect(url_for("manage_student_internship"))
+
+                    prepared_supporting_documents.append(
+                        (original_filename, file_data)
+                    )
 
                 cursor.execute(
                     """
@@ -1642,6 +1803,16 @@ def manage_student_internship():
                         "Internship information added successfully."
                     )
 
+                for original_filename, file_data in prepared_supporting_documents:
+                    cursor.execute(
+                        """
+                        INSERT INTO student_supporting_documents
+                            (student_id, original_filename, file_data)
+                        VALUES (%s, %s, %s)
+                        """,
+                        (student_id, original_filename, file_data)
+                    )
+
                 connection.commit()
 
                 flash(success_message, "success")
@@ -1659,9 +1830,21 @@ def manage_student_internship():
 
         internship = cursor.fetchone()
 
+        cursor.execute(
+            """
+            SELECT document_id, original_filename, uploaded_at
+            FROM student_supporting_documents
+            WHERE student_id = %s
+            ORDER BY uploaded_at DESC, document_id DESC
+            """,
+            (student_id,)
+        )
+        supporting_documents = cursor.fetchall()
+
         return render_template(
             "student_internship_information.html",
-            internship=internship
+            internship=internship,
+            supporting_documents=supporting_documents
         )
 
     except mysql.connector.Error as error:
@@ -1805,6 +1988,108 @@ def delete_offer_letter():
 
     finally:
 
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+    return redirect(url_for("manage_student_internship"))
+
+
+@app.route(
+    "/student/supporting-documents/<int:document_id>/download"
+)
+def download_supporting_document(document_id):
+
+    if session.get("role") != "Student":
+        return redirect(url_for("home"))
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT d.original_filename, d.file_data
+            FROM student_supporting_documents d
+            JOIN students s ON s.student_id = d.student_id
+            WHERE d.document_id = %s AND s.user_id = %s
+            """,
+            (document_id, session.get("user_id"))
+        )
+        document = cursor.fetchone()
+
+        if not document:
+            flash("Supporting document not found.", "error")
+            return redirect(url_for("manage_student_internship"))
+
+        return send_file(
+            BytesIO(document["file_data"]),
+            as_attachment=True,
+            download_name=document["original_filename"]
+        )
+
+    except (mysql.connector.Error, OSError):
+        app.logger.exception("Unable to download student supporting document.")
+        flash("Unable to download the supporting document.", "error")
+        return redirect(url_for("manage_student_internship"))
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+@app.route(
+    "/student/supporting-documents/<int:document_id>/delete",
+    methods=["POST"]
+)
+def delete_supporting_document(document_id):
+
+    if session.get("role") != "Student":
+        return redirect(url_for("home"))
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT d.document_id
+            FROM student_supporting_documents d
+            JOIN students s ON s.student_id = d.student_id
+            WHERE d.document_id = %s AND s.user_id = %s
+            """,
+            (document_id, session.get("user_id"))
+        )
+        document = cursor.fetchone()
+
+        if not document:
+            flash("Supporting document not found.", "error")
+            return redirect(url_for("manage_student_internship"))
+
+        cursor.execute(
+            "DELETE FROM student_supporting_documents WHERE document_id = %s",
+            (document_id,)
+        )
+        connection.commit()
+        flash("Supporting document deleted successfully.", "success")
+
+    except mysql.connector.Error:
+        if connection:
+            connection.rollback()
+
+        app.logger.exception("Unable to delete student supporting document.")
+        flash("Unable to delete the supporting document.", "error")
+
+    finally:
         if cursor:
             cursor.close()
 
@@ -2042,6 +2327,13 @@ def create_account():
     if session.get("role") != "Admin":
         return redirect(url_for("home"))
 
+    try:
+        faculties = fetch_faculty_options()
+    except mysql.connector.Error:
+        app.logger.exception("Unable to load faculty options for account creation.")
+        flash("Unable to load faculty options. Please try again.", "error")
+        return redirect(url_for("manage_accounts"))
+
     if request.method == "POST":
 
         role = request.form.get("role", "").strip()
@@ -2057,7 +2349,8 @@ def create_account():
                 "create_account.html",
                 error="Please select a valid account role.",
                 selected_role="Student",
-                form_data=request.form
+                form_data=request.form,
+                faculties=faculties
             )
 
         # Get role-specific information
@@ -2090,7 +2383,8 @@ def create_account():
                     "create_account.html",
                     error="Please fill in all fields.",
                     selected_role=role,
-                    form_data=request.form
+                    form_data=request.form,
+                    faculties=faculties
                 )
 
         else:
@@ -2098,13 +2392,28 @@ def create_account():
             lecturer_name = request.form.get(
                 "lecturer_name", ""
             ).strip()
+            lecturer_faculty = (
+                request.form.get("lecturer_faculty", "").strip() or None
+            )
 
             if not lecturer_name or not email:
                 return render_template(
                     "create_account.html",
                     error="Please fill in all fields.",
                     selected_role=role,
-                    form_data=request.form
+                    form_data=request.form,
+                    faculties=faculties
+                )
+
+            if lecturer_faculty and lecturer_faculty not in {
+                item["faculty_name"] for item in faculties
+            }:
+                return render_template(
+                    "create_account.html",
+                    error="Please select a faculty from the list.",
+                    selected_role=role,
+                    form_data=request.form,
+                    faculties=faculties
                 )
 
         try:
@@ -2118,7 +2427,8 @@ def create_account():
                     "created; check the Gmail SMTP configuration."
                 ),
                 selected_role=role,
-                form_data=request.form
+                form_data=request.form,
+                faculties=faculties
             )
 
         try:
@@ -2149,6 +2459,8 @@ def create_account():
             # Save Student or Lecturer information
             if role == "Student":
 
+                ensure_faculty_exists(cursor, faculty)
+
                 cursor.execute(
                     """
                     INSERT INTO students
@@ -2172,10 +2484,10 @@ def create_account():
                 cursor.execute(
                     """
                     INSERT INTO lecturers
-                    (user_id, lecturer_name)
-                    VALUES (%s, %s)
+                    (user_id, lecturer_name, faculty)
+                    VALUES (%s, %s, %s)
                     """,
-                    (user_id, lecturer_name)
+                    (user_id, lecturer_name, lecturer_faculty)
                 )
 
                 account_name = lecturer_name
@@ -2213,7 +2525,8 @@ def create_account():
                 temporary_password=(
                     None if email_sent else temporary_password
                 ),
-                selected_role=role
+                selected_role=role,
+                faculties=faculties
             )
 
         except mysql.connector.Error as error:
@@ -2234,7 +2547,8 @@ def create_account():
                 "create_account.html",
                 error=message,
                 selected_role=role,
-                form_data=request.form
+                form_data=request.form,
+                faculties=faculties
             )
 
         finally:
@@ -2250,7 +2564,8 @@ def create_account():
 
     return render_template(
         "create_account.html",
-        selected_role="Student"
+        selected_role="Student",
+        faculties=faculties
     )
 
 
@@ -2400,6 +2715,8 @@ def bulk_create_students():
                     user_id = cursor.lastrowid
 
                     # Create student information
+                    ensure_faculty_exists(cursor, faculty)
+
                     cursor.execute(
                         """
                         INSERT INTO students
@@ -2533,6 +2850,7 @@ def manage_accounts():
                 END AS programme_level,
 
                 lecturer_account.lecturer_name,
+                lecturer_account.faculty AS lecturer_faculty,
 
                 assigned_lecturer.lecturer_name
                     AS assigned_lecturer_name
@@ -2627,7 +2945,8 @@ def edit_account(user_id):
                 s.student_name,
                 s.faculty,
                 s.programme,
-                l.lecturer_name
+                l.lecturer_name,
+                l.faculty AS lecturer_faculty
             FROM users u
             LEFT JOIN students s ON u.user_id = s.user_id
             LEFT JOIN lecturers l ON u.user_id = l.user_id
@@ -2642,6 +2961,11 @@ def edit_account(user_id):
             flash("Account not found.", "error")
             return redirect(url_for("manage_accounts"))
 
+        cursor.execute(
+            "SELECT faculty_id, faculty_name FROM faculties ORDER BY faculty_name"
+        )
+        faculties = cursor.fetchall()
+
         if request.method == "POST":
 
             email = request.form.get("email", "").strip()
@@ -2652,18 +2976,30 @@ def edit_account(user_id):
 
             if not email:
                 flash("Email is required.", "error")
-                return render_template("edit_account.html", account=account)
+                return render_template(
+                    "edit_account.html",
+                    account=account,
+                    faculties=faculties
+                )
 
             if new_password and len(new_password) < 12:
                 flash(
                     "Temporary passwords must be at least 12 characters.",
                     "error"
                 )
-                return render_template("edit_account.html", account=account)
+                return render_template(
+                    "edit_account.html",
+                    account=account,
+                    faculties=faculties
+                )
 
             if new_password != confirm_password:
                 flash("Password confirmation does not match.", "error")
-                return render_template("edit_account.html", account=account)
+                return render_template(
+                    "edit_account.html",
+                    account=account,
+                    faculties=faculties
+                )
 
             if new_password:
                 try:
@@ -2684,7 +3020,8 @@ def edit_account(user_id):
                     )
                     return render_template(
                         "edit_account.html",
-                        account=account
+                        account=account,
+                        faculties=faculties
                     )
 
             if account["role"] == "Student":
@@ -2695,7 +3032,13 @@ def edit_account(user_id):
 
                 if not all([student_name, student_number, faculty, programme]):
                     flash("Please fill in all fields.", "error")
-                    return render_template("edit_account.html", account=account)
+                    return render_template(
+                        "edit_account.html",
+                        account=account,
+                        faculties=faculties
+                    )
+
+                ensure_faculty_exists(cursor, faculty)
 
                 cursor.execute(
                     """
@@ -2711,18 +3054,36 @@ def edit_account(user_id):
 
             elif account["role"] == "Lecturer":
                 lecturer_name = request.form.get("lecturer_name", "").strip()
+                lecturer_faculty = (
+                    request.form.get("lecturer_faculty", "").strip() or None
+                )
 
                 if not lecturer_name:
                     flash("Lecturer name is required.", "error")
-                    return render_template("edit_account.html", account=account)
+                    return render_template(
+                        "edit_account.html",
+                        account=account,
+                        faculties=faculties
+                    )
+
+                if lecturer_faculty and lecturer_faculty not in {
+                    item["faculty_name"] for item in faculties
+                }:
+                    flash("Please select a faculty from the list.", "error")
+                    return render_template(
+                        "edit_account.html",
+                        account=account,
+                        faculties=faculties
+                    )
 
                 cursor.execute(
                     """
                     UPDATE lecturers
-                    SET lecturer_name = %s
+                    SET lecturer_name = %s,
+                        faculty = %s
                     WHERE user_id = %s
                     """,
-                    (lecturer_name, user_id)
+                    (lecturer_name, lecturer_faculty, user_id)
                 )
 
             if new_password:
@@ -2790,7 +3151,11 @@ def edit_account(user_id):
 
             return redirect(url_for("manage_accounts"))
 
-        return render_template("edit_account.html", account=account)
+        return render_template(
+            "edit_account.html",
+            account=account,
+            faculties=faculties
+        )
 
     except mysql.connector.Error as error:
         if connection:
@@ -2868,6 +3233,14 @@ def delete_account(user_id):
                 )
 
                 cursor.execute(
+                    """
+                    DELETE FROM student_supporting_documents
+                    WHERE student_id = %s
+                    """,
+                    (student["student_id"],)
+                )
+
+                cursor.execute(
                     "DELETE FROM students WHERE student_id = %s",
                     (student["student_id"],)
                 )
@@ -2916,6 +3289,179 @@ def delete_account(user_id):
 # Admin - Manage Lecturer Assignments
 # ==========================================================
 
+@app.route("/admin/faculties", methods=["GET", "POST"])
+def manage_faculties():
+
+    if session.get("role") != "Admin":
+        return redirect(url_for("home"))
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        if request.method == "POST":
+            action = request.form.get("action", "").strip()
+
+            if action == "add":
+                faculty_name = request.form.get("faculty_name", "").strip()
+
+                if not faculty_name or len(faculty_name) > 255:
+                    flash("Faculty name must be between 1 and 255 characters.", "error")
+                    return redirect(url_for("manage_faculties"))
+
+                cursor.execute(
+                    "SELECT faculty_id FROM faculties WHERE LOWER(faculty_name) = LOWER(%s)",
+                    (faculty_name,)
+                )
+                if cursor.fetchone():
+                    flash("That faculty already exists.", "error")
+                    return redirect(url_for("manage_faculties"))
+
+                cursor.execute(
+                    "INSERT INTO faculties (faculty_name) VALUES (%s)",
+                    (faculty_name,)
+                )
+                connection.commit()
+                flash("Faculty added successfully.", "success")
+
+            elif action == "rename":
+                faculty_id = request.form.get("faculty_id", type=int)
+                faculty_name = request.form.get("faculty_name", "").strip()
+
+                if not faculty_id or not faculty_name or len(faculty_name) > 255:
+                    flash("Please enter a valid faculty name.", "error")
+                    return redirect(url_for("manage_faculties"))
+
+                cursor.execute(
+                    "SELECT faculty_name FROM faculties WHERE faculty_id = %s",
+                    (faculty_id,)
+                )
+                current_faculty = cursor.fetchone()
+
+                if not current_faculty:
+                    flash("Faculty not found.", "error")
+                    return redirect(url_for("manage_faculties"))
+
+                old_name = current_faculty["faculty_name"]
+
+                cursor.execute(
+                    """
+                    SELECT faculty_id
+                    FROM faculties
+                    WHERE LOWER(faculty_name) = LOWER(%s)
+                      AND faculty_id <> %s
+                    """,
+                    (faculty_name, faculty_id)
+                )
+                if cursor.fetchone():
+                    flash("That faculty name is already in use.", "error")
+                    return redirect(url_for("manage_faculties"))
+
+                cursor.execute(
+                    "UPDATE students SET faculty = %s WHERE faculty = %s",
+                    (faculty_name, old_name)
+                )
+                cursor.execute(
+                    "UPDATE lecturer_assignments SET faculty = %s WHERE faculty = %s",
+                    (faculty_name, old_name)
+                )
+                cursor.execute(
+                    "UPDATE faculties SET faculty_name = %s WHERE faculty_id = %s",
+                    (faculty_name, faculty_id)
+                )
+                connection.commit()
+                flash("Faculty updated successfully.", "success")
+
+            elif action == "delete":
+                faculty_id = request.form.get("faculty_id", type=int)
+
+                cursor.execute(
+                    "SELECT faculty_name FROM faculties WHERE faculty_id = %s",
+                    (faculty_id,)
+                )
+                faculty = cursor.fetchone()
+
+                if not faculty:
+                    flash("Faculty not found.", "error")
+                    return redirect(url_for("manage_faculties"))
+
+                cursor.execute(
+                    "SELECT COUNT(*) AS total FROM students WHERE faculty = %s",
+                    (faculty["faculty_name"],)
+                )
+                student_count = cursor.fetchone()["total"]
+
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) AS total
+                    FROM lecturer_assignments
+                    WHERE faculty = %s
+                    """,
+                    (faculty["faculty_name"],)
+                )
+                assignment_count = cursor.fetchone()["total"]
+
+                if student_count or assignment_count:
+                    flash(
+                        "This faculty is still used by student records or "
+                        "lecturer assignments. Rename it or remove those "
+                        "records first.",
+                        "error"
+                    )
+                    return redirect(url_for("manage_faculties"))
+
+                cursor.execute(
+                    "DELETE FROM faculties WHERE faculty_id = %s",
+                    (faculty_id,)
+                )
+                connection.commit()
+                flash("Faculty removed successfully.", "success")
+
+            else:
+                flash("Invalid faculty action.", "error")
+
+            return redirect(url_for("manage_faculties"))
+
+        cursor.execute(
+            """
+            SELECT
+                f.faculty_id,
+                f.faculty_name,
+                COUNT(DISTINCT s.student_id) AS student_count,
+                COUNT(DISTINCT la.assignment_id) AS assignment_count
+            FROM faculties f
+            LEFT JOIN students s ON s.faculty = f.faculty_name
+            LEFT JOIN lecturer_assignments la ON la.faculty = f.faculty_name
+            GROUP BY f.faculty_id, f.faculty_name
+            ORDER BY f.faculty_name
+            """
+        )
+        faculties = cursor.fetchall()
+
+        return render_template(
+            "manage_faculties.html",
+            faculties=faculties
+        )
+
+    except mysql.connector.Error as error:
+        if connection:
+            connection.rollback()
+
+        app.logger.exception("Unable to manage faculties.")
+        flash("Unable to manage faculties. Please try again.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
 @app.route("/admin/lecturer-assignments", methods=["GET", "POST"])
 def manage_lecturer_assignments():
 
@@ -2940,7 +3486,7 @@ def manage_lecturer_assignments():
                 return redirect(url_for("manage_lecturer_assignments"))
 
             cursor.execute(
-                "SELECT faculty FROM students WHERE faculty = %s LIMIT 1",
+                "SELECT faculty_id FROM faculties WHERE faculty_name = %s",
                 (faculty,)
             )
             faculty_exists = cursor.fetchone()
@@ -2992,16 +3538,16 @@ def manage_lecturer_assignments():
 
         cursor.execute(
             """
-            SELECT DISTINCT faculty
-            FROM students
-            ORDER BY faculty
+            SELECT faculty_id, faculty_name AS faculty
+            FROM faculties
+            ORDER BY faculty_name
             """
         )
         faculties = cursor.fetchall()
 
         cursor.execute(
             """
-            SELECT l.lecturer_id, l.lecturer_name, u.email
+            SELECT l.lecturer_id, l.lecturer_name, l.faculty, u.email
             FROM lecturers l
             JOIN users u ON l.user_id = u.user_id
             ORDER BY l.lecturer_name
@@ -3177,7 +3723,7 @@ def view_profile():
 
             cursor.execute(
                 """
-                SELECT lecturer_id, lecturer_name
+                SELECT lecturer_id, lecturer_name, faculty
                 FROM lecturers
                 WHERE user_id = %s
                 """,
@@ -3233,6 +3779,206 @@ def view_profile():
 
         if connection:
             connection.close()
+
+
+# Private Report Channel - Students and Lecturers
+@app.route("/reports/new", methods=["GET", "POST"])
+def submit_report():
+
+    role = session.get("role")
+    if role not in ["Student", "Lecturer"]:
+        return redirect(url_for("home"))
+
+    dashboard_endpoint = (
+        "student_dashboard" if role == "Student" else "lecturer_dashboard"
+    )
+    error_message = None
+
+    if request.method == "POST":
+        category = request.form.get("category", "").strip()
+        subject = request.form.get("subject", "").strip()
+        description = request.form.get("description", "").strip()
+
+        if category not in REPORT_CATEGORIES:
+            error_message = "Please select a valid report category."
+        elif not subject or len(subject) > 200:
+            error_message = "Subject must be between 1 and 200 characters."
+        elif not description or len(description) > 5000:
+            error_message = "Description must be between 1 and 5000 characters."
+        else:
+            connection = None
+            cursor = None
+
+            try:
+                connection = get_db_connection()
+                cursor = connection.cursor()
+                cursor.execute(
+                    """
+                    INSERT INTO user_reports
+                        (reporter_user_id, category, subject, description)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (
+                        session.get("user_id"),
+                        category,
+                        subject,
+                        description
+                    )
+                )
+                connection.commit()
+                flash(
+                    "Your report was submitted to the Admin team.",
+                    "success"
+                )
+                return redirect(url_for("submit_report"))
+
+            except mysql.connector.Error:
+                if connection:
+                    connection.rollback()
+
+                app.logger.exception("Unable to save a user report.")
+                error_message = (
+                    "The report could not be submitted. Please try again."
+                )
+
+            finally:
+                if cursor:
+                    cursor.close()
+
+                if connection:
+                    connection.close()
+
+    return render_template(
+        "submit_report.html",
+        categories=REPORT_CATEGORIES,
+        dashboard_endpoint=dashboard_endpoint,
+        form_data=request.form if request.method == "POST" else {},
+        error=error_message
+    )
+
+
+# Admin - Private Report Inbox
+@app.route("/admin/reports")
+def admin_reports():
+
+    if session.get("role") != "Admin":
+        return redirect(url_for("home"))
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT
+                r.report_id,
+                r.reporter_user_id,
+                r.category,
+                r.subject,
+                r.description,
+                r.status,
+                r.created_at,
+                r.updated_at,
+                COALESCE(u.email, 'Deleted account') AS reporter_email,
+                COALESCE(u.role, 'Deleted account') AS reporter_role,
+                CASE
+                    WHEN u.role = 'Student' THEN s.student_name
+                    WHEN u.role = 'Lecturer' THEN l.lecturer_name
+                    ELSE COALESCE(u.email, 'Deleted account')
+                END AS reporter_name,
+                CASE
+                    WHEN u.role = 'Student' THEN s.faculty
+                    WHEN u.role = 'Lecturer' THEN l.faculty
+                    ELSE NULL
+                END AS reporter_faculty
+            FROM user_reports r
+            LEFT JOIN users u ON u.user_id = r.reporter_user_id
+            LEFT JOIN students s ON s.user_id = u.user_id
+            LEFT JOIN lecturers l ON l.user_id = u.user_id
+            ORDER BY
+                FIELD(r.status, 'Open', 'In Progress', 'Resolved'),
+                r.created_at DESC,
+                r.report_id DESC
+            """
+        )
+        reports = cursor.fetchall()
+
+        return render_template(
+            "admin_reports.html",
+            reports=reports,
+            statuses=REPORT_STATUSES
+        )
+
+    except mysql.connector.Error:
+        app.logger.exception("Unable to load the Admin report inbox.")
+        flash("Unable to load reports. Please try again.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+@app.route(
+    "/admin/reports/<int:report_id>/status",
+    methods=["POST"]
+)
+def update_report_status(report_id):
+
+    if session.get("role") != "Admin":
+        return redirect(url_for("home"))
+
+    status = request.form.get("status", "").strip()
+    if status not in REPORT_STATUSES:
+        flash("Please select a valid report status.", "error")
+        return redirect(url_for("admin_reports"))
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT report_id FROM user_reports WHERE report_id = %s",
+            (report_id,)
+        )
+
+        if not cursor.fetchone():
+            flash("Report not found.", "error")
+            return redirect(url_for("admin_reports"))
+
+        cursor.execute(
+            """
+            UPDATE user_reports
+            SET status = %s
+            WHERE report_id = %s
+            """,
+            (status, report_id)
+        )
+        connection.commit()
+        flash("Report status updated.", "success")
+
+    except mysql.connector.Error:
+        if connection:
+            connection.rollback()
+
+        app.logger.exception("Unable to update report status.")
+        flash("Unable to update report status. Please try again.", "error")
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+    return redirect(url_for("admin_reports"))
 
 
 # Logout

@@ -1,0 +1,2 @@
+ALTER TABLE lecturers
+    ADD COLUMN faculty VARCHAR(255) NULL;
