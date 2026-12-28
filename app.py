@@ -85,6 +85,7 @@ CA_PATH = os.path.join(
     "isrgrootx1.pem"
 )
 
+
 _db_pool = None
 _db_pool_lock = Lock()
 
@@ -98,7 +99,7 @@ def get_db_connection():
 
                 _db_pool = MySQLConnectionPool(
                     pool_name="internship_demo_pool",
-                    pool_size=2,
+                    pool_size=5,
                     pool_reset_session=False,
                     host=os.getenv("DB_HOST"),
                     port=4000,
@@ -119,6 +120,10 @@ def get_db_connection():
 
     start = time.perf_counter()
     connection = _db_pool.get_connection()
+
+    # Clear any previous uncommitted transaction
+    connection.rollback()
+
     elapsed = time.perf_counter() - start
 
     app.logger.warning(
@@ -135,11 +140,15 @@ def home():
     return render_template("login.html")
 
 
+
 # Login validation
 @app.route("/login", methods=["POST"])
 def login():
     email = request.form.get("email")
     password = request.form.get("password")
+
+    connection = None
+    cursor = None
 
     try:
         connection = get_db_connection()
@@ -152,9 +161,6 @@ def login():
 
         user = cursor.fetchone()
 
-        cursor.close()
-        connection.close()
-
         if user and check_password_hash(user["password_hash"], password):
 
             session["user_id"] = user["user_id"]
@@ -164,7 +170,6 @@ def login():
                 user["must_change_password"]
             )
 
-            # Check whether the user must change password
             if user["must_change_password"]:
                 return redirect(url_for("change_password"))
 
@@ -183,7 +188,15 @@ def login():
         )
 
     except mysql.connector.Error as error:
-        return f"Database error: {error}"
+        app.logger.exception("LOGIN DATABASE ERROR")
+        return "Database error. Please try again later.", 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
 
 
 # Force users to change their temporary password
@@ -1046,6 +1059,65 @@ def delete_weekly_report(report_id):
             connection.close()
 
     return redirect(url_for("manage_weekly_records"))
+
+
+# Delete Internship Document
+@app.route(
+    "/admin/documents/<int:document_id>/delete",
+    methods=["POST"]
+)
+def delete_internship_document(document_id):
+
+    if session.get("role") != "Admin":
+        return redirect(url_for("home"))
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            DELETE FROM internship_documents
+            WHERE document_id = %s
+            """,
+            (document_id,)
+        )
+
+        connection.commit()
+
+        if cursor.rowcount > 0:
+            flash(
+                "Document deleted successfully.",
+                "success"
+            )
+        else:
+            flash("Document not found.", "error")
+
+    except mysql.connector.Error as error:
+
+        if connection:
+            connection.rollback()
+
+        app.logger.exception(
+            "DELETE INTERNSHIP DOCUMENT DATABASE ERROR"
+        )
+
+        flash(
+            "Unable to delete document. Please try again.",
+            "error"
+        )
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+    return redirect(url_for("manage_opportunities"))
 
 
 # Lecturer Dashboard
