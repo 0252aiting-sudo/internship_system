@@ -3090,7 +3090,7 @@ def delete_lecturer_assignment(assignment_id):
 
 
 # View Profile
-@app.route("/profile")
+@app.route("/profile", methods=["GET", "POST"])
 def view_profile():
 
     role = session.get("role")
@@ -3103,6 +3103,48 @@ def view_profile():
     cursor = None
 
     try:
+        if request.method == "POST":
+            email = request.form.get("email", "").strip()
+            current_password = request.form.get("current_password", "")
+
+            if (
+                not email
+                or email.count("@") != 1
+                or any(character.isspace() for character in email)
+            ):
+                flash("Please enter a valid email address.", "error")
+                return redirect(url_for("view_profile"))
+
+            if not current_password:
+                flash("Enter your current password to change your email.", "error")
+                return redirect(url_for("view_profile"))
+
+            connection = get_db_connection()
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute(
+                "SELECT password_hash FROM users WHERE user_id = %s",
+                (user_id,)
+            )
+            account = cursor.fetchone()
+
+            if (
+                not account
+                or not check_password_hash(
+                    account["password_hash"],
+                    current_password
+                )
+            ):
+                flash("Current password is incorrect.", "error")
+                return redirect(url_for("view_profile"))
+
+            cursor.execute(
+                "UPDATE users SET email = %s WHERE user_id = %s",
+                (email, user_id)
+            )
+            connection.commit()
+            session["email"] = email
+            flash("Email address updated successfully.", "success")
+            return redirect(url_for("view_profile"))
 
         # Get Student Profile
         if role == "Student":
@@ -3170,7 +3212,19 @@ def view_profile():
 
     except mysql.connector.Error as error:
 
-        flash(f"Unable to load profile: {error}", "error")
+        if connection:
+            connection.rollback()
+
+        if error.errno == 1062:
+            flash("This email address is already in use.", "error")
+            return redirect(url_for("view_profile"))
+
+        app.logger.error("Unable to update or load profile: %s", error)
+        if request.method == "POST":
+            flash("Unable to update your email address.", "error")
+            return redirect(url_for("view_profile"))
+
+        flash("Unable to load profile.", "error")
         return redirect(url_for("home"))
 
     finally:

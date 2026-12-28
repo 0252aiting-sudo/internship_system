@@ -26,6 +26,7 @@ It provides different functions based on user roles:
 ### 1. User Authentication and Account Management
 - Login based on user roles.
 - Separate dashboards for administrators, lecturers, and students.
+- Users can update their sign-in email from their profile after confirming their current password.
 - Create, edit, and delete user accounts.
 - Bulk student account creation.
 - Password hashing.
