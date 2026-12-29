@@ -6,6 +6,7 @@ import io
 import tempfile
 from io import BytesIO
 import time
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -73,7 +74,21 @@ app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 
 @app.errorhandler(413)
 def request_entity_too_large(error):
-    return render_template("upload_too_large.html"), 413
+    message = (
+        "The uploaded file exceeds the 10 MB limit. "
+        "Please choose a smaller file and try again."
+    )
+    referrer = request.referrer
+    if referrer:
+        parsed_referrer = urlparse(referrer)
+        if (
+            parsed_referrer.scheme in {"http", "https"}
+            and parsed_referrer.netloc == request.host
+        ):
+            flash(message, "error")
+            return redirect(referrer, code=303)
+
+    return message, 413
 
 
 def allowed_file(filename):
