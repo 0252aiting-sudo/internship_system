@@ -3146,6 +3146,15 @@ def delete_account(user_id):
                     (lecturer["lecturer_id"],)
                 )
 
+        cursor.execute(
+            """
+            UPDATE user_reports
+            SET reporter_user_id = NULL
+            WHERE reporter_user_id = %s
+            """,
+            (user_id,)
+        )
+
         cursor.execute("DELETE FROM users WHERE user_id = %s", (user_id,))
         connection.commit()
 

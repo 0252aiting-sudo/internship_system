@@ -128,8 +128,10 @@ MySQL/TiDB database configured for the application:
    adds an optional faculty field to lecturer records. Run this script once.
 3. [`migrations/20261228_user_reports.sql`](./migrations/20261228_user_reports.sql)
    creates the private report inbox for students, lecturers, and Admin.
+4. [`migrations/20261229_user_reports_nullable_reporter.sql`](./migrations/20261229_user_reports_nullable_reporter.sql)
+   allows account deletion while retaining submitted reports with a deleted-account identity.
 
-Run all three scripts against the same TiDB database used by the deployed
+Run all four scripts against the same TiDB database used by the deployed
 application. Faculty choices for lecturer assignments come from the faculty
 values currently recorded on student accounts; there is no separate faculty
 management table or page.

@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS user_reports (
     report_id INT NOT NULL AUTO_INCREMENT,
-    reporter_user_id INT NOT NULL,
+    reporter_user_id INT NULL,
     category VARCHAR(100) NOT NULL,
     subject VARCHAR(200) NOT NULL,
     description TEXT NOT NULL,
