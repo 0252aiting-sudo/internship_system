@@ -81,13 +81,15 @@
 
                                     <div class="document-actions">
 
-                                        <a href="{{ url_for(
-                                            'download_student_document',
-                                            document_id=document.document_id
-                                        ) }}"
-                                           data-download-reload>
+                                        <button type="button"
+                                                class="document-download-button"
+                                                data-download-reload
+                                                data-download-url="{{ url_for(
+                                                    'download_student_document',
+                                                    document_id=document.document_id
+                                                ) }}">
                                             Download Document
-                                        </a>
+                                        </button>
 
                                     </div>
 
@@ -134,13 +136,15 @@
 
                     <div class="document-actions">
 
-                        <a href="{{ url_for(
-                            'download_student_document',
-                            document_id=document.document_id
-                        ) }}"
-                           data-download-reload>
+                        <button type="button"
+                                class="document-download-button"
+                                data-download-reload
+                                data-download-url="{{ url_for(
+                                    'download_student_document',
+                                    document_id=document.document_id
+                                ) }}">
                             Download Document
-                        </a>
+                        </button>
 
                     </div>
 
@@ -158,6 +162,6 @@
 
 </main>
 
-<script src="{{ url_for('static', filename='download-reload.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='download-reload.js') }}?v=2" defer></script>
 </body>
 </html>

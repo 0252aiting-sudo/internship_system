@@ -15,31 +15,41 @@
     };
 
     document.addEventListener("click", async (event) => {
-        const link = event.target.closest("a[data-download-reload]");
+        const control = event.target.closest(
+            "a[data-download-reload], button[data-download-reload]"
+        );
+        const downloadUrl = control
+            ? (
+                control instanceof HTMLAnchorElement
+                    ? control.href
+                    : control.dataset.downloadUrl
+            )
+            : null;
 
         if (
-            !link ||
+            !control ||
+            !downloadUrl ||
             event.button !== 0 ||
             event.metaKey ||
             event.ctrlKey ||
             event.shiftKey ||
             event.altKey ||
-            (link.target && link.target !== "_self") ||
-            new URL(link.href, window.location.href).origin !== window.location.origin
+            (control.target && control.target !== "_self") ||
+            new URL(downloadUrl, window.location.href).origin !== window.location.origin
         ) {
             return;
         }
 
         event.preventDefault();
 
-        if (link.getAttribute("aria-busy") === "true") {
+        if (control.getAttribute("aria-busy") === "true") {
             return;
         }
 
-        link.setAttribute("aria-busy", "true");
+        control.setAttribute("aria-busy", "true");
 
         try {
-            const response = await fetch(link.href, {
+            const response = await fetch(downloadUrl, {
                 credentials: "same-origin"
             });
 
@@ -71,7 +81,7 @@
             console.error("Unable to download the requested file.", error);
             window.alert("Download failed. Please try again.");
         } finally {
-            link.removeAttribute("aria-busy");
+            control.removeAttribute("aria-busy");
         }
     });
 })();
