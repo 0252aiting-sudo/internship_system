@@ -10,6 +10,7 @@ import time
 from dotenv import load_dotenv
 from werkzeug.security import check_password_hash, generate_password_hash
 from flask import Flask, render_template, request, redirect, url_for, session, flash, send_file, Response, g
+from flask_wtf.csrf import CSRFProtect
 from werkzeug.utils import secure_filename
 from datetime import date
 from mysql.connector.pooling import MySQLConnectionPool
@@ -48,6 +49,8 @@ app.secret_key = os.getenv("SECRET_KEY")
 if not app.secret_key:
     raise RuntimeError("SECRET_KEY is not configured.")
 
+CSRFProtect(app)
+
 
 ALLOWED_EXTENSIONS = {"pdf", "docx", "pptx"}
 
@@ -66,6 +69,11 @@ REPORT_STATUSES = ("Open", "In Progress", "Resolved")
 
 
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
+
+
+@app.errorhandler(413)
+def request_entity_too_large(error):
+    return render_template("upload_too_large.html"), 413
 
 
 def allowed_file(filename):
@@ -272,15 +280,21 @@ def change_password():
 
     if request.method == "POST":
 
-        new_password = request.form.get("new_password", "").strip()
+        new_password = request.form.get("new_password", "")
         confirm_password = request.form.get(
             "confirm_password", ""
-        ).strip()
+        )
 
         if not new_password or not confirm_password:
             return render_template(
                 "change_password.html",
                 error="Please fill in all fields."
+            )
+
+        elif len(new_password) < 12:
+            return render_template(
+                "change_password.html",
+                error="Passwords must be at least 12 characters."
             )
 
         elif new_password != confirm_password:
@@ -552,8 +566,9 @@ def manage_opportunities():
         if connection:
             connection.rollback()
 
-        flash(f"Database error: {error}", "error")
-        return redirect(url_for("manage_opportunities"))
+        app.logger.exception("Unable to load internship opportunities.")
+        flash("Unable to load internship opportunities. Please try again later.", "error")
+        return redirect(url_for("admin_dashboard"))
 
     finally:
         if cursor:
@@ -1816,7 +1831,7 @@ def manage_student_internship():
             "error"
         )
 
-        return redirect(url_for("manage_student_internship"))
+        return redirect(url_for("student_dashboard"))
 
     finally:
 
@@ -2751,8 +2766,8 @@ def manage_accounts():
                 s.programme,
 
                 CASE
-                    WHEN s.programme LIKE 'Diploma%' THEN 'Diploma'
-                    WHEN s.programme LIKE 'Degree%' THEN 'Degree'
+                    WHEN s.programme LIKE '%Diploma%' THEN 'Diploma'
+                    WHEN s.programme LIKE '%Degree%' THEN 'Degree'
                     ELSE 'Other'
                 END AS programme_level,
 
@@ -2774,8 +2789,8 @@ def manage_accounts():
                 ON la.faculty = s.faculty
                 AND la.programme_level =
                     CASE
-                        WHEN s.programme LIKE 'Diploma%' THEN 'Diploma'
-                        WHEN s.programme LIKE 'Degree%' THEN 'Degree'
+                        WHEN s.programme LIKE '%Diploma%' THEN 'Diploma'
+                        WHEN s.programme LIKE '%Degree%' THEN 'Degree'
                         ELSE NULL
                     END
 
@@ -2879,10 +2894,10 @@ def edit_account(user_id):
         if request.method == "POST":
 
             email = request.form.get("email", "").strip()
-            new_password = request.form.get("new_password", "").strip()
+            new_password = request.form.get("new_password", "")
             confirm_password = request.form.get(
                 "confirm_new_password", ""
-            ).strip()
+            )
 
             if not email:
                 flash("Email is required.", "error")
@@ -3015,12 +3030,13 @@ def edit_account(user_id):
         if connection:
             connection.rollback()
 
+        app.logger.exception("Unable to update account.")
         if error.errno == 1062:
             flash("This email or student number already exists.", "error")
         else:
-            flash(f"Unable to update account: {error}", "error")
+            flash("Unable to update account. Please try again later.", "error")
 
-        return redirect(url_for("edit_account", user_id=user_id))
+        return redirect(url_for("admin_dashboard"))
 
     finally:
         if cursor:

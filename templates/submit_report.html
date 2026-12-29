@@ -39,6 +39,7 @@
         {% endif %}
 
         <form method="POST" class="user-report-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label for="category">Category</label>
             <select id="category" name="category" required>
                 <option value="">Select a category</option>

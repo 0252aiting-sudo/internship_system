@@ -25,6 +25,7 @@
     <form method="POST"
           enctype="multipart/form-data"
           class="opportunity-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <label>Document File:</label>
         <input type="file" name="document"
@@ -96,6 +97,7 @@
                           document_id=document.document_id
                       ) }}"
                       onsubmit="return confirm('Delete this document?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                     <button type="submit">Delete</button>
                 </form>

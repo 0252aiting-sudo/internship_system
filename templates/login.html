@@ -13,6 +13,7 @@
         <p>Centralized Internship Information and Progress Tracking System</p>
 
         <form method="POST" action="/login">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <label>Email</label>
             <input type="email" name="email" placeholder="Enter your email" required>

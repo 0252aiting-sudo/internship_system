@@ -40,6 +40,7 @@
         <form method="POST"
             enctype="multipart/form-data"
             class="opportunity-form student-internship-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <!-- keeps the Enter key on Save, not Delete -->
             <button type="submit" class="default-submit" tabindex="-1" aria-hidden="true">Save</button>
 
@@ -151,6 +152,7 @@
                                   document_id=document.document_id
                               ) }}"
                               onsubmit="return confirm('Delete this document?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="logout-button">
                                 Delete
                             </button>

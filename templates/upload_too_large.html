@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Too Large</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="admin-page-body">
+<main class="admin-internship-page">
+    <h1>Upload Too Large</h1>
+    <p>The uploaded file exceeds the 10 MB limit. Please choose a smaller file and try again.</p>
+    <a href="{{ url_for('home') }}" class="page-back-button">Return to the home page</a>
+</main>
+</body>
+</html>

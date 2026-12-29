@@ -181,6 +181,7 @@
                                   action="{{ url_for('delete_account', user_id=account.user_id) }}"
                                   style="display:inline;"
                                   onsubmit="return confirm('Are you sure you want to delete this account? Related student records or lecturer assignments will also be deleted.');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                                 <button type="submit" class="logout-button">
                                     Delete
@@ -254,6 +255,7 @@
                                         action="{{ url_for('delete_account', user_id=account.user_id) }}"
                                         style="display:inline;"
                                         onsubmit="return confirm('Are you sure you want to delete this student account?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                                         <button type="submit" class="logout-button">
                                             Delete
@@ -323,6 +325,7 @@
                                         action="{{ url_for('delete_account', user_id=account.user_id) }}"
                                         style="display:inline;"
                                         onsubmit="return confirm('Are you sure you want to delete this student account?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                                         <button type="submit" class="logout-button">
                                             Delete
@@ -425,6 +428,7 @@
                                   action="{{ url_for('delete_account', user_id=account.user_id) }}"
                                   style="display:inline;"
                                   onsubmit="return confirm('Are you sure you want to delete this lecturer account?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                                 <button type="submit" class="logout-button">
                                     Delete
@@ -479,6 +483,7 @@
                                   action="{{ url_for('delete_account', user_id=account.user_id) }}"
                                   style="display:inline;"
                                   onsubmit="return confirm('Are you sure you want to delete this admin account?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                                 <button type="submit" class="logout-button">
                                     Delete

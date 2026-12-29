@@ -64,6 +64,7 @@
                         <form method="POST"
                               action="{{ url_for('update_report_status', report_id=report.report_id) }}"
                               class="report-status-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <label for="status-{{ report.report_id }}">Update status</label>
                             <select id="status-{{ report.report_id }}" name="status">
                                 {% for status in statuses %}
@@ -81,6 +82,7 @@
                               action="{{ url_for('delete_report', report_id=report.report_id) }}"
                               class="report-delete-form"
                               onsubmit="return confirm('Delete this report permanently?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="dashboard-action report-delete-button">
                                 Delete
                             </button>

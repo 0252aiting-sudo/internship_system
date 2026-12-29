@@ -19,6 +19,7 @@
         <p>Enter the account information below.</p>
 
         <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <label>Account Role</label>
             <select name="role" id="role" onchange="updateRoleFields()" required>
